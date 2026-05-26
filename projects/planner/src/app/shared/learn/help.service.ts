@@ -25,7 +25,8 @@ export class HelpService {
         this.modalRef = this.modalService.open(HelpModalComponent, {
             data: {
                 path: helpDocument
-            }
+            },
+            modalClass: 'modal-lg'
         });
     }
 }

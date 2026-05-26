@@ -19,22 +19,52 @@ import { Logger } from './Logger';
 import { SettingsNormalizationService } from './settings-normalization.service';
 import { ApplicationSettingsService } from './ApplicationSettings';
 
+/**
+ * URL参数解析上下文
+ *
+ * 负责将字符串形式的URL参数按指定分隔符切割为数组，
+ * 并提供类型转换方法（数字、布尔、枚举、空值等）
+ * 用于序列化/反序列化过程中解析URL参数字符串
+ */
 class ParseContext {
     private static readonly trueValue = '1';
     public readonly paramValues: string[];
 
+    /**
+     * 构造函数
+     * @param source 参数字符串
+     * @param separator 分隔符
+     */
     constructor(source: string, separator: string) {
         this.paramValues = source.split(separator);
     }
 
+    /**
+     * 将布尔值序列化为字符串
+     * true → '1'，false → '0'
+     * @param value 布尔值
+     * @returns 序列化后的字符串
+     */
     public static serializeBoolean(value: boolean): string {
         return value ? ParseContext.trueValue : '0';
     }
 
+    /**
+     * 将字符串反序列化为布尔值
+     * '1' → true，其他值 → false
+     * @param value 参数字符串
+     * @returns 布尔值
+     */
     public static deserializeBoolean(value: string): boolean {
         return (value === ParseContext.trueValue);
     }
 
+    /**
+     * 解析可选数字值
+     * 空字符串返回 undefined，数字字符串返回对应数值
+     * @param index 参数数组中的索引
+     * @returns 数字或 undefined（空值时）
+     */
     public parseNullableNumber(index: number): number | undefined {
         const toParse = this.paramValues[index];
 
@@ -45,21 +75,44 @@ class ParseContext {
         return Number(toParse);
     }
 
+    /**
+     * 解析数字值
+     * @param index 参数数组中的索引
+     * @returns 数字值
+     */
     public parseNumber(index: number): number {
         const toParse = this.paramValues[index];
         return Number(toParse);
     }
 
+    /**
+     * 解析枚举值
+     * 将字符串转换为对应枚举类型
+     * @param index 参数数组中的索引
+     * @returns 枚举类型的值
+     */
     public parseEnum<TType>(index: number): TType {
         const toParse = this.paramValues[index];
         return <TType>(<unknown>Number(toParse));
     }
 
+    /**
+     * 解析布尔值
+     * 将参数字符串转换为布尔值
+     * @param index 参数数组中的索引
+     * @returns 布尔值
+     */
     public parseBoolean(index: number): boolean {
         const toParse = this.paramValues[index];
         return ParseContext.deserializeBoolean(toParse);
     }
 
+    /**
+     * 处理以特定分隔符分割的多个值
+     * 对每个子值创建新的解析上下文并执行指定操作
+     * @param valueSeparator 子值的分隔符
+     * @param action 对每个子值执行的回调函数
+     */
     public processValues(valueSeparator: string, action: (c: ParseContext) => void): void {
         for (let index = 0; index < this.paramValues.length; index++) {
             const partContext = this.toPartContext(index, valueSeparator);
@@ -67,6 +120,13 @@ class ParseContext {
         }
     }
 
+    /**
+     * 将指定索引处的值用新分隔符解析为子上下文
+     * 用于处理嵌套的参数结构
+     * @param index 参数数组中的索引
+     * @param separator 新的分隔符
+     * @returns 新的解析上下文
+     */
     public toPartContext(index: number, separator: string): ParseContext {
         const part = this.paramValues[index];
         return new ParseContext(part, separator);
@@ -74,15 +134,27 @@ class ParseContext {
 }
 
 /**
- * Serialize/Deserialize planned dives to string url parameter value.
- * Since we have no custom strings inside our objects, only numbers and enum values, we should be safe.
- * This is done using
- * 1. convert to json
- * 2. convert to Base64
- * 3. Encode as url parameter
- **/
+ * URL参数编解码工具类
+ *
+ * 功能说明：
+ * 1. 将潜水计划对象序列化为URL参数字符串
+ * 2. 从URL参数反序列化还原潜水计划
+ *
+ * 序列化流程：对象 → JSON → Base64 → URL安全字符
+ *
+ * 由于只包含数字和枚举值，编解码过程安全可靠
+ */
 @Injectable()
 export class PlanUrlSerialization {
+    /**
+     * 构造函数
+     * @param viewSwitch 视图切换服务（区分简单/复杂模式）
+     * @param units 单位转换服务（公制/英制）
+     * @param normalization 设置标准化服务
+     * @param schedules 潜水计划日程服务
+     * @param appSettings 应用设置服务
+     * @param preferences 用户偏好设置
+     */
     constructor(
         private viewSwitch: ViewSwitchService,
         private units: UnitConversion,
@@ -92,6 +164,12 @@ export class PlanUrlSerialization {
         private preferences: Preferences
     ) { }
 
+    /**
+     * 从URL参数反序列化潜水选项
+     * 从给定字符串中按顺序解析各项数值和枚举值
+     * @param optionsParam 选项参数字符串
+     * @returns 选项DTO对象
+     */
     private static fromOptionsParam(optionsParam: string): OptionsDto {
         const context = new ParseContext(optionsParam, ',');
         const result: OptionsDto = {
@@ -119,6 +197,13 @@ export class PlanUrlSerialization {
         return result;
     }
 
+    /**
+     * 将潜水选项序列化为URL参数字符串
+     * 包含所有算法相关参数（梯度因子、上升速度、深度限制等）
+     * 布尔值使用1/0编码以节省空间
+     * @param o 潜水选项对象
+     * @returns 选项参数字符串
+     */
     private static toOptionsParam(o: Options): string {
         const oxygenNarcotic = ParseContext.serializeBoolean(o.oxygenNarcotic);
         const roundStopsToMinutes = ParseContext.serializeBoolean(o.roundStopsToMinutes);
@@ -134,11 +219,24 @@ export class PlanUrlSerialization {
         return optionsParam;
     }
 
+    /**
+     * 将空气休息选项序列化为参数字符串
+     * 格式：是否启用,氧休息时长,底部气体休息时长
+     * @param airBreaks 空气休息选项
+     * @returns 空气休息参数字符串
+     */
     private static toAirBreakParams(airBreaks: AirBreakOptions): string {
         const enabled = ParseContext.serializeBoolean(airBreaks.enabled);
         const airBreaksParam = `${enabled},${airBreaks.oxygenDuration},${airBreaks.bottomGasDuration}`;
         return airBreaksParam;
     }
+    /**
+     * 从URL参数反序列化空气休息选项
+     * 兼容旧版本格式：仅当参数长度>21时才解析空气休息设置
+     * 否则使用默认值（启用空气休息，默认时长）
+     * @param context 包含所有选项参数的解析上下文
+     * @returns 空气休息选项DTO对象
+     */
     private static fromAirBreakParam(context: ParseContext): AirBreaksDto {
         if(context.paramValues.length > 21) {
             return {
@@ -155,6 +253,12 @@ export class PlanUrlSerialization {
         };
     }
 
+    /**
+     * 从URL参数反序列化潜水员DTO
+     * 若未提供 stressRmv，则使用标准呼吸代谢值计算
+     * @param parseParam 潜水员参数字符串
+     * @returns 潜水员DTO对象
+     */
     private static fromDiverParam(parseParam: string): DiverDto {
         const context = new ParseContext(parseParam, ',');
         const result: DiverDto = {
@@ -169,11 +273,23 @@ export class PlanUrlSerialization {
         return result;
     }
 
+    /**
+     * 将潜水员对象序列化为参数字符串
+     * 格式：rmv,stressRmv
+     * @param di 潜水员对象
+     * @returns 潜水员参数字符串
+     */
     private static toDiverParam(di: Diver): string {
         const result = `${di.rmv},${di.stressRmv}`;
         return result;
     }
 
+    /**
+     * 将气瓶数组反序列化为气瓶DTO列表
+     * 使用 lodash 的 sortBy 按 ID 排序确保顺序一致
+     * @param parseParam 气瓶参数字符串
+     * @returns 气瓶DTO数组
+     */
     private static fromTanksParam(parseParam: string): TankDto[] {
         let result: TankDto[] = [];
         const tanksContext = new ParseContext(parseParam, ',');
@@ -197,6 +313,14 @@ export class PlanUrlSerialization {
         return result;
     }
 
+    /**
+     * 将气瓶数组序列化为参数字符串
+     * 每个气瓶格式：ID-气瓶容量-工作压力-起始压力-氧分数-氦分数
+     * 多个气瓶之间用逗号分隔
+     * 注意：不包含消耗量和储备量（这些是计算值，无需序列化）
+     * @param tanks 气瓶绑定数组
+     * @returns 气瓶参数字符串
+     */
     private static toTanksParam(tanks: TankBound[]): string {
         const result: string[] = [];
 
@@ -211,6 +335,13 @@ export class PlanUrlSerialization {
         return result.join(',');
     }
 
+    /**
+     * 从URL参数反序列化深度分段数组
+     * 通过处理多个分段字符串构建完整的分段DTO列表
+     * @param tanks 气瓶DTO数组（用于关联气体信息）
+     * @param parseParam 深度参数字符串
+     * @returns 分段DTO数组
+     */
     private static fromDepthsParam(tanks: TankDto[], parseParam: string): SegmentDto[] {
         const result: SegmentDto[] = [];
         const segContext = new ParseContext(parseParam, ',');
@@ -226,6 +357,14 @@ export class PlanUrlSerialization {
         return result;
     }
 
+    /**
+     * 将上下文解析为单个分段DTO
+     * 根据气瓶ID关联气体信息（氧、氦组分）
+     * @param context 包含分段参数的解析上下文
+     * @param tanks 气瓶DTO数组，用于关联气体信息
+     * @param startDepth 分段起始深度
+     * @returns 分段DTO对象
+     */
     private static toSegment(context: ParseContext, tanks: TankDto[], startDepth: number): SegmentDto {
         const segment: SegmentDto = {
             startDepth: startDepth,
@@ -250,6 +389,13 @@ export class PlanUrlSerialization {
         return segment;
     }
 
+    /**
+     * 将深度分段序列化为参数字符串
+     * 每个分段格式：起始深度-结束深度-时长-气瓶ID
+     * 分段之间用逗号分隔
+     * @param segments 深度分段数组
+     * @returns 深度参数字符串
+     */
     private static toDepthsParam(segments: Segment[]): string {
         const result: string[] = [];
 
@@ -264,17 +410,33 @@ export class PlanUrlSerialization {
         return result.join(',');
     }
 
+    /**
+     * 生成当前选中潜水计划的完整URL参数字符串
+     * @returns 完整的URL参数字符串
+     */
     public toUrl(): string {
         const diveId = this.schedules.selected.id;
         return this.toUrlFor(diveId);
     }
 
+    /**
+     * 生成指定潜水计划的完整URL参数字符串
+     * 包含潜水计划参数和应用设置选项
+     * @param diveId 潜水计划的ID
+     * @returns 完整的URL参数字符串
+     */
     public toUrlFor(diveId: number): string {
         const diveUrl = this.toDiveUrl(diveId);
         const appOptions = this.toAppOptions();
         return `${diveUrl}&ao=${appOptions}`;
     }
 
+    /**
+     * 从URL加载并恢复潜水计划
+     * 解码URL → 解析DTO → 验证数据有效性 → 应用到系统
+     * 验证失败或解析异常时记录警告日志
+     * @param url 编码后的URL参数字符串
+     */
     public fromUrl(url: string): void {
         try {
             if (!url) {
@@ -297,6 +459,12 @@ export class PlanUrlSerialization {
         }
     }
 
+    /**
+     * 将反序列化的URL数据应用到潜水计划
+     * 首先尝试在现有计划中查找匹配项，若找不到则作为新计划加载
+     * @param url 解码后的URL参数字符串
+     * @param parsed 已解析的应用偏好DTO对象
+     */
     private applyDiveUrl(url: string, parsed: AppPreferencesDto): void {
         const diveUrl = this.subtractDiveUrl(url);
         const foundByUrl = _(this.schedules.dives).find(d => {
@@ -321,6 +489,12 @@ export class PlanUrlSerialization {
         this.schedules.selected = foundByUrl;
     }
 
+    /**
+     * 从URL中提取纯潜水计划部分，去除应用设置参数
+     * 查找 &ao= 分隔符并截断其前的部分，同时移除前导 ?
+     * @param url 完整URL参数字符串
+     * @returns 纯潜水计划参数字符串
+     */
     private subtractDiveUrl(url: string): string {
         const appOptionsIndex = url.indexOf('&ao=');
         let trimmedUrl = url;
@@ -332,12 +506,23 @@ export class PlanUrlSerialization {
         return trimmedUrl.replace('?', ''); // remove the leading '?'
     }
 
+    /**
+     * 将应用设置（简单/复杂模式、单位制）序列化为参数字符串
+     * @returns 应用设置参数字符串，格式：isComplex,imperialUnits
+     */
     private toAppOptions(): string {
         const isComplex = ParseContext.serializeBoolean(this.viewSwitch.isComplex);
         const imperial = ParseContext.serializeBoolean(this.units.imperialUnits);
         return `${isComplex},${imperial}`;
     }
 
+    /**
+     * 将指定潜水计划生成为URL参数字符串
+     * 包含气瓶、深度分段、潜水员信息和选项设置
+     * 重复性潜水会额外包含水面间隔时间
+     * @param diveId 潜水计划的ID
+     * @returns URL参数字符串
+     */
     private toDiveUrl(diveId: number): string {
         // always use selected dive, in case of multiple dives, we are unable to show the complete all dives url
         const dive = this.schedules.byId(diveId)!;
@@ -354,6 +539,12 @@ export class PlanUrlSerialization {
         return result;
     }
 
+    /**
+     * 将URL参数字符串解析为完整的应用偏好DTO
+     * 解析流程：提取各项参数 → 构建各部分DTO → 组装完整对象
+     * @param url URL参数字符串
+     * @returns 应用偏好DTO对象
+     */
     private parseDto(url: string): AppPreferencesDto {
         const params = new URLSearchParams(url);
         const appSettingsParam = params.get('ao') || '';
@@ -381,6 +572,11 @@ export class PlanUrlSerialization {
         return parsed;
     }
 
+    /**
+     * 从URL参数反序列化应用设置选项
+     * @param appSettings URL中的应用设置参数字符串
+     * @returns 应用设置DTO对象
+     */
     private fromAppSettingsParam(appSettings: string): AppOptionsDto {
         const context = new ParseContext(appSettings, ',');
         return {

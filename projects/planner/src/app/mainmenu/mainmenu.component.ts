@@ -1,10 +1,10 @@
 import { Component } from '@angular/core';
 import { Urls } from '../shared/navigation.service';
 import {
-    faBars, faMountainSun, faHouse, faLungs, faTable,
-    faWeightHanging, faPercent, faFileLines,
-    faFaucet, faShareFromSquare, faTrashCan,
-    faClone
+    faBars,faMountainSun,faHouse,faLungs,faTable,
+    faWeightHanging,faPercent,faFileLines,
+    faFaucet,faShareFromSquare,faTrashCan,
+    faClone,faCalculator
 } from '@fortawesome/free-solid-svg-icons';
 import { ManagedDiveSchedules } from '../shared/managedDiveSchedules';
 import { ShareDiveService } from '../shared/ShareDiveService';
@@ -41,6 +41,7 @@ export class MainMenuComponent extends Streamed {
     public iconWeight = faWeightHanging;
     public iconGasProperties = faFileLines;
     public iconNitrox = faPercent;
+    public iconCalc = faCalculator;
     public iconBlender = faFaucet;
     public iconShare = faShareFromSquare;
     public iconClone = faClone;

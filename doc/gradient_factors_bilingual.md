@@ -48,7 +48,7 @@ Let's start from basics: A diver goes down and breathes compressed air from his/
 
 In recreational diving, no decompression dives are being conducted. Divers are told to stay within their no-decompression limits (NDL) of bottom time. This NDL is shown in diving tables, and besides that, divers must stay within certain ascent speed. This information is generally enough for most divers, but what is the case when we exceed the NDL and start accumulating decompression time?
 
-在休闲潜水时，不进行免减压潜水。潜水员被告知要保持在底部时间的免减压极限（NDL）内。这个 NDL 显示在潜水表中，此外，潜水员还必须保持在一定的上升速度内。这些信息对大多数潜水员来说通常就足够了，但当我们超过 NDL 并开始累积减压时间时会怎样呢？
+在休闲潜水时，进行免减压潜水。潜水员被告知要保持在底部时间的免减压极限（NDL）内。这个 NDL 显示在潜水表中，此外，潜水员还必须保持在一定的上升速度内。这些信息对大多数潜水员来说通常就足够了，但当我们超过 NDL 并开始累积减压时间时会怎样呢？
 
 ---
 
@@ -68,7 +68,7 @@ Figure 1 represents a typical decompression dive profile with multiple decompres
 
 When the ascent starts, the diver can not ascend above the ceiling without risking the possibility of decompression sickness. The decompression stops are clearly visible in the dive profile when the line goes below the ceiling depth. The closer one goes to the ceiling, the less margin of safety remains. The ceiling depth does not yet indicate on-gassing or off-gassing. Bühlmann used 16 tissue compartments to model inert gas dissolving in our body. These compartments either take more dissolved gas in (on-gassing) or expel dissolved gas out (off-gassing). The ceiling depth indicates the pressure change from current depth, in which the leading compartment off-gasses so fast, that further increased pressure drop would risk the possibility of DCS.
 
-当上升开始时，潜水员不能在天花板之上继续上升，否则有患减压病的风险。当剖面线在天花板深度以下时，减压停留清晰可见。越接近天花板，安全裕度就越小。天花板深度并不指示吸气或排气。布尔曼使用 16 个组织隔室来模拟我们体内惰性气体的溶解。这些隔室要么吸收更多溶解气体（充气），要么排出溶解气体（排气）。天花板深度表示从当前深度开始的压力变化，在该压力变化下，领先隔室的排气速度快到如果压力进一步降低将有患 DCS 的风险。
+当上升开始时，潜水员不能在天花板之上继续上升，否则有患减压病的风险。当剖面线在天花板深度以下时，减压停留清晰可见。越接近天花板，安全裕度就越小。天花板深度并不指示吸气或排气。Bühlmann 使用 16 个组织隔室来模拟我们体内惰性气体的溶解。这些隔室要么吸收更多溶解气体（充气），要么排出溶解气体（排气）。天花板深度表示从当前深度开始的压力变化，在该压力变化下，领先隔室的排气速度快到如果压力进一步降低将有患 DCS 的风险。
 
 ![Figure 2: An example of inert gas loading in tissues](figure_2.jpg)
 
@@ -110,11 +110,11 @@ To make things a bit more complex, it should be noted that while the M-values va
 
 为了使事情变得更复杂，应该注意的是，虽然 M 值因组织隔室而异，但每个 TC 也使用两套 M 值；M0 值（深度压力，表示水面压力。M0 读作"M naught"）和压力比的 M 值（ΔM，"delta-M"值）。沃克曼定义了这些不同 M 值之间的关系为：
 
+![M-Values](m_values.jpg)
+
 These sets of values are listed in literature 4. However, they concern the same thing: maximum allowed overpressure of the tissue compartments. It is also important to know, that decompression illness does not exactly follow the M-values. More sickness occurs at and above the pressures represented by the M-values, and less sickness occurs when divers stay well below the M-values.
 
 这些值集在文献 4 中列出。然而，它们涉及的是同一件事：组织隔室的最大允许超压。同样重要的是要知道，减压病并不完全遵循 M 值。在 M 值所代表的压力及以上时会有更多疾病发生，而当潜水员远低于 M 值时疾病会减少。
-
-![M-Values](m_values.jpg)
 
 ---
 
