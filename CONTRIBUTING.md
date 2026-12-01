@@ -1,8 +1,11 @@
 # Contributing
 
-No extra rules are applied. Just follow the general rules of contributing to a project and linter settings.
-Create Pull requests to the **master** branch and link issue the PR solves.
+## 本仓分支工作流
 
+- `dev` 用于日常开发。功能和修复直接在 `dev` 上进行，或从 `dev` 创建短期分支，完成后合回 `dev`。
+- `master` 保留已验证的整合版本。开发完成并通过相关测试后，在本仓发起 `dev` → `master` 的 Pull Request，不直接在 `master` 上开发。
+- 同步源仓时，先将 `upstream/master`（`jirkapok/GasPlanner`）的更新合入本仓 `master` 并验证，再将 `master` 合回 `dev`。保留本仓提交，不用强制推送覆盖历史。
+- 日常推送目标是 `origin`（`cjq1216/GasPlanner`），不是 `upstream`。
 
 ## List of contributors
 
