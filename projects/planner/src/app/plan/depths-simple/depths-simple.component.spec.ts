@@ -1,4 +1,5 @@
 import { DecimalPipe } from '@angular/common';
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, inject, TestBed } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MdbModalService } from 'mdb-angular-ui-kit/modal';
@@ -22,6 +23,10 @@ import { DiveSchedules } from '../../shared/dive.schedules';
 import { ReloadDispatcher } from '../../shared/reloadDispatcher';
 import { SurfaceIntervalComponent } from '../surface-interval/surface-interval.component';
 import { DepthComponent } from '../depth/depth.component';
+import { LanguageService } from '../../shared/language.service';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
+import { renderOnPush } from '../../../testing/onPush.testing';
+import { planTestProviders } from '../../../testing/plan.testing';
 
 
 export class SimpleDepthsPage {
@@ -63,7 +68,8 @@ describe('Depths Simple Component', () => {
                 OptionsService, ValidatorGroups,
                 DecimalPipe, ViewSwitchService, WayPointsService,
                 SubViewStorage, ViewStates, PreferencesStore,
-                Preferences, ReloadDispatcher, MdbModalService
+                Preferences, ReloadDispatcher, MdbModalService,
+                LanguageService, provideTestTranslate()
             ]
         }).compileComponents();
     });
@@ -89,8 +95,9 @@ describe('Depths Simple Component', () => {
             (schedule: DiveSchedules, dispatcher: ReloadDispatcher) => {
                 let eventFired = false;
                 dispatcher.depthChanged$.subscribe(() => eventFired = true );
-                schedule.selected.diveResult.updateDiveInfo(21, false, 0,0,0,0,0,0,0, HighestDensity.createDefault(), [], [], []);
-                const assignDurationSpy = spyOn(schedule.selected.depths, 'applyNdlDuration').and.callThrough();
+                schedule.selected.diveResult.updateDiveInfo(21, false, 0,0,0,0,0,0,0, HighestDensity.createDefault(),
+                    [], [], [], 0, [], []);
+                const assignDurationSpy = vi.spyOn(schedule.selected.depths, 'applyNdlDuration');
                 simplePage.applyNdlButton.click();
                 expect(assignDurationSpy).toHaveBeenCalledWith();
                 expect(schedule.selected.depths.planDuration).toBe(21);
@@ -109,8 +116,7 @@ describe('Depths Simple Component', () => {
     });
 
     it('wrong duration doesn\'t call calculate', () => {
-        const durationSpy = spyOnProperty(depths, 'planDuration')
-            .and.callThrough();
+        const durationSpy = vi.spyOn(depths, 'planDuration', 'get');
 
         simplePage.durationInput.value = 'aaa';
         simplePage.durationInput.dispatchEvent(new Event('input'));
@@ -137,6 +143,7 @@ describe('Depths Simple Component', () => {
         it('Does apply valid value', inject([DiveSchedules],
             (schedules: DiveSchedules) => {
                 schedules.add();
+                fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
                 fixture.detectChanges();
                 simplePage.surfaceIntervalInput.value = '02:30';
                 simplePage.surfaceIntervalInput.dispatchEvent(new Event('input'));
@@ -147,6 +154,7 @@ describe('Depths Simple Component', () => {
             (schedules: DiveSchedules) => {
                 schedules.add();
                 schedules.selected.surfaceInterval = Time.oneHour; // to switch from readonly
+                fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
                 fixture.detectChanges();
                 simplePage.surfaceIntervalInput.value = '02:aa';
                 simplePage.surfaceIntervalInput.dispatchEvent(new Event('input'));
@@ -158,11 +166,14 @@ describe('Depths Simple Component', () => {
     describe('Depth imperial', () => {
         beforeEach(() => {
             component.units.imperialUnits = true;
+            fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
             fixture.detectChanges();
         });
 
         it('Applies max depth', () => {
             component.assignMaxDepth();
+            fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
+            fixture.detectChanges();
             expect(simplePage.depthInput.value).toBeCloseTo(98.4, 1);
         });
 
@@ -171,5 +182,62 @@ describe('Depths Simple Component', () => {
             simplePage.depthInput.dispatchEvent(new Event('input'));
             expect(depths.plannedDepth).toBeCloseTo(20);
         });
+    });
+});
+
+describe('Depths Simple Component OnPush', () => {
+    it('renders surface interval of the dive selected outside the component', async () => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, DepthsSimpleComponent],
+            providers: planTestProviders
+        });
+        const fixture = await renderOnPush(DepthsSimpleComponent);
+        const surfaceInterval = (): Element | null => (fixture.nativeElement as HTMLElement).querySelector('app-surface-interval');
+        expect(surfaceInterval()).toBeNull();
+        const schedules = TestBed.inject(DiveSchedules);
+
+        schedules.selected = schedules.add();
+        await fixture.whenStable();
+
+        expect(surfaceInterval()).not.toBeNull();
+    });
+});
+
+describe('Depths Simple Component OnPush best mix', () => {
+    it('renders best mix of maximum ppO2 changed outside the component', async () => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, DepthsSimpleComponent],
+            providers: planTestProviders
+        });
+        const fixture = await renderOnPush(DepthsSimpleComponent);
+        const text = (): string | null => (fixture.nativeElement as HTMLElement).textContent;
+        const before = text();
+
+        TestBed.inject(DiveSchedules).selectedOptions.maxPpO2 = 1.6;
+        TestBed.inject(ReloadDispatcher).sendOptionsChanged();
+        await fixture.whenStable();
+
+        expect(text()).not.toEqual(before);
+    });
+});
+
+describe('Depths Simple Component OnPush removed dive', () => {
+    it('hides surface interval after the previous dive was removed', async () => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, DepthsSimpleComponent],
+            providers: planTestProviders
+        });
+        const fixture = await renderOnPush(DepthsSimpleComponent);
+        const surfaceInterval = (): Element | null => (fixture.nativeElement as HTMLElement).querySelector('app-surface-interval');
+        const schedules = TestBed.inject(DiveSchedules);
+        const first = schedules.selected;
+        schedules.selected = schedules.add();
+        await fixture.whenStable();
+        expect(surfaceInterval()).not.toBeNull();
+
+        schedules.remove(first);
+        await fixture.whenStable();
+
+        expect(surfaceInterval()).toBeNull();
     });
 });

@@ -1,7 +1,8 @@
+import { ChangeDetectorRef } from '@angular/core';
 import { ComponentFixture, TestBed } from '@angular/core/testing';
 import { LearnComponent } from './learn.component';
-import { NgxMdModule } from 'ngx-md';
-import { provideHttpClient } from '@angular/common/http';
+import { provideDocsMarkdown } from '../shared/markdownDocs';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { CommonModule } from '@angular/common';
 import { FormsModule, ReactiveFormsModule } from '@angular/forms';
@@ -18,6 +19,10 @@ import { DiveSchedules } from '../shared/dive.schedules';
 import { UnitConversion } from '../shared/UnitConversion';
 import { ReloadDispatcher } from '../shared/reloadDispatcher';
 import { ApplicationSettingsService } from '../shared/ApplicationSettings';
+import { LanguageService } from '../shared/language.service';
+import { provideTestTranslate } from '../../testing/translate-testing.helpers';
+import { renderOnPush } from '../../testing/onPush.testing';
+import { TranslateService } from '@ngx-translate/core';
 
 describe('LearnComponent', () => {
     let component: LearnComponent;
@@ -30,20 +35,21 @@ describe('LearnComponent', () => {
                 CommonModule,
                 FormsModule,
                 ReactiveFormsModule,
-                NgxMdModule,
                 FontAwesomeModule,
                 LearnComponent,
                 MdbModalModule,
             ],
             providers: [
-                provideHttpClient(),
+                provideHttpClient(withXhr()),
                 provideHttpClientTesting(),
+                provideDocsMarkdown(),
                 Urls,
                 QuizService,
                 SubViewStorage, ViewStates, Preferences, PreferencesStore,
                 ViewSwitchService, DiveSchedules,
                 UnitConversion, ReloadDispatcher,
-                ApplicationSettingsService
+                ApplicationSettingsService,
+                LanguageService, provideTestTranslate()
             ]
         }).compileComponents();
     });
@@ -60,22 +66,23 @@ describe('LearnComponent', () => {
     });
 
     it('Creates learn with default topic', () => {
-        expect(component.selectedTopic.name).toBe('Pressure at depth');
-        expect(component.selectedCategory.name).toBe('Depth');
+        expect(component.selectedTopic.name).toBe('learn.topics.pressureAtDepth');
+        expect(component.selectedCategory.name).toBe('learn.categories.examples_depth');
     });
 
     it('Select category changes quiz question', () => {
         const topic = component.quizService.topics[1];
         component.select(topic, topic.categories[0]);
+        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
         fixture.detectChanges();
 
         expect(component.selectedCategory).toBe(topic.categories[0]);
     });
 
     it('Reset session resets session and switches to new question', () => {
-        const resetSpy = spyOn(component.quizService.session, 'reset').and.callThrough();
-        const nextQuestionSpy = spyOn(component.quizService, 'goToNextQuestion').and.callThrough();
-        const prefsSpy = spyOn(prefs, 'save').and.callThrough();
+        const resetSpy = vi.spyOn(component.quizService.session, 'reset');
+        const nextQuestionSpy = vi.spyOn(component.quizService, 'goToNextQuestion');
+        const prefsSpy = vi.spyOn(prefs, 'save');
 
         component.resetSession();
 
@@ -89,8 +96,8 @@ describe('LearnComponent', () => {
             component.session.answerCorrectly();
         }
 
-        const validationSpy = spyOn(component.question, 'validateAnswer').and.callThrough();
-        const prefsSpy = spyOn(prefs, 'save').and.callThrough();
+        const validationSpy = vi.spyOn(component.question, 'validateAnswer');
+        const prefsSpy = vi.spyOn(prefs, 'save');
 
         component.validateCurrentAnswer();
 
@@ -99,11 +106,58 @@ describe('LearnComponent', () => {
         expect(prefsSpy).toHaveBeenCalledWith();
     });
 
+    it('Answered questions are part of saved preferences', () => {
+        component.session.answerCorrectly();
+
+        const saved = TestBed.inject(Preferences).toPreferences().quizSessions;
+        const selected = saved.find(s => s.category === component.selectedCategory.name);
+        expect(selected?.totalAnswered).toBe(1);
+    });
+
     it('Continue practicing switches to new question', () => {
         const oldQuestion = component.question;
         component.continuePracticing();
 
         expect(component.showScore).toBeFalsy();
         expect(component.question).not.toBe(oldQuestion);
+    });
+});
+
+describe('LearnComponent OnPush', () => {
+    beforeEach(() => {
+        TestBed.configureTestingModule({
+            imports: [LearnComponent],
+            providers: [
+                provideHttpClient(withXhr()), provideHttpClientTesting(),
+                Urls, QuizService, SubViewStorage, ViewStates, Preferences, PreferencesStore,
+                ViewSwitchService, DiveSchedules, UnitConversion, ReloadDispatcher,
+                ApplicationSettingsService, LanguageService, provideTestTranslate()
+            ]
+        });
+    });
+
+    it('renders question selected outside Angular events', async () => {
+        const fixture = await renderOnPush(LearnComponent);
+        const quizService = TestBed.inject(QuizService);
+        const topic = quizService.topics[1];
+
+        quizService.selectByName(topic.name, topic.categories[0].name);
+        await fixture.whenStable();
+
+        const text = (fixture.nativeElement as HTMLElement).textContent;
+        expect(text).toContain(`${topic.name} / ${topic.categories[0].name}`);
+        expect(text).toContain(quizService.question.renderedQuestion);
+    });
+
+    it('renders question retranslated outside Angular events', async () => {
+        const fixture = await renderOnPush(LearnComponent);
+        const templateKey = TestBed.inject(QuizService).question.templateKey;
+        const translate = TestBed.inject(TranslateService);
+        translate.setTranslation('cs', { [templateKey]: 'Ceska otazka' });
+
+        translate.use('cs');
+        await fixture.whenStable();
+
+        expect((fixture.nativeElement as HTMLElement).textContent).toContain('Ceska otazka');
     });
 });

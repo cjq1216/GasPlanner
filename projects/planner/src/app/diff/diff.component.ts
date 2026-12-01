@@ -1,4 +1,4 @@
-import { Component, OnInit } from '@angular/core';
+import { Component, OnInit, effect, signal, untracked } from '@angular/core';
 import { takeUntil } from 'rxjs';
 import { faExclamationCircle } from '@fortawesome/free-solid-svg-icons';
 import { Router } from '@angular/router';
@@ -15,15 +15,20 @@ import { ProfileDifferenceChartComponent } from './profilechart/diff-profilechar
 import { WaypointsDifferenceComponent } from './waypoints/diff-waypoints.component';
 import { DiveResultsDifferenceComponent } from './diveresults/diff-diveresults.component';
 import { GasConsumedDifferenceComponent } from './gasconsumed/diff-gas-consumed/diff-gas-consumed.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-diff',
     templateUrl: './diff.component.html',
     styleUrls: ['./diff.component.scss'],
-    imports: [DiffTabsComponent, FaIconComponent, ProfileDifferenceChartComponent, WaypointsDifferenceComponent, DiveResultsDifferenceComponent, GasConsumedDifferenceComponent]
+    imports: [DiffTabsComponent, FaIconComponent, ProfileDifferenceChartComponent, WaypointsDifferenceComponent,
+        DiveResultsDifferenceComponent, GasConsumedDifferenceComponent, TranslatePipe]
 })
 export class DiffComponent extends Streamed implements OnInit {
     public readonly exclamation = faExclamationCircle;
+    /** Rest interval of the diff chart heatmaps in seconds, kept only in the diff view state */
+    protected readonly restInterval = signal(0);
+    private loaded = false;
 
     constructor(
         public diff: ProfileComparatorService,
@@ -32,11 +37,17 @@ export class DiffComponent extends Streamed implements OnInit {
         private router: Router
     ) {
         super();
+
+        effect(() => {
+            this.restInterval();
+            untracked(() => this.restIntervalChanged());
+        });
     }
 
     ngOnInit(): void {
         this.loadState();
         this.saveState();
+        this.loaded = true;
 
         this.diff.selectionChanged$.pipe(takeUntil(this.unsubscribe$))
             .subscribe(() => this.saveState());
@@ -47,20 +58,31 @@ export class DiffComponent extends Streamed implements OnInit {
     }
 
     private loadState(): void {
-        let state: DiffViewState = this.viewStates.loadView(KnownViews.diff);
+        let state = this.viewStates.loadView<DiffViewState>(KnownViews.diff);
 
         if(!state) {
             state = {
                 id: KnownViews.diff,
                 profileA: 0,
-                profileB: 0
+                profileB: 0,
+                alignByEnd: false,
+                restInterval: 0
             };
         }
 
         const profileA = this.resolveValidProfile(state.profileA);
-        this.diff.selectProfile(profileA);
         const profileB = this.resolveValidProfile(state.profileB);
+
+        this.diff.selectProfile(profileA);
         this.diff.selectProfile(profileB);
+        this.diff.alignByEnd = state.alignByEnd;
+        this.restInterval.set(state.restInterval ?? 0);
+    }
+
+    private restIntervalChanged(): void {
+        if (this.loaded) {
+            this.saveState();
+        }
     }
 
     private resolveValidProfile(current: number): number {
@@ -68,10 +90,12 @@ export class DiffComponent extends Streamed implements OnInit {
     }
 
     private saveState(): void {
-        const state = {
+        const state: DiffViewState = {
             id: KnownViews.diff,
             profileA: this.diff.profileAIndex,
-            profileB: this.diff.profileBIndex
+            profileB: this.diff.profileBIndex,
+            alignByEnd: this.diff.alignByEnd,
+            restInterval: this.restInterval()
         };
 
         this.viewStates.saveView(state);

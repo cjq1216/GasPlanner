@@ -4,7 +4,9 @@ import { Injectable } from '@angular/core';
  * URL 工具服务类
  * 统一管理应用中各种资源的路径生成，包括项目地址、帮助文档、图片等
  */
-@Injectable()
+@Injectable({
+  providedIn: 'root',
+})
 export class Urls {
     /** 当资源不可用时返回的占位符路径 */
     public static readonly notAvailable = 'not-available';
@@ -50,5 +52,10 @@ export class Urls {
         // 移除 ./ 前缀，保持路径格式一致
         imageName = imageName.replace('./', '');
         return Urls.assetsDoc + imageName;
+    }
+
+    /** 获取项目分享演示文稿的访问路径 */
+    public get projectSharingDeckUrl(): string {
+        return 'assets/presentations/project-sharing.html';
     }
 }

@@ -8,6 +8,8 @@ import { OptionsService } from '../../shared/options.service';
 import { UnitConversion } from '../../shared/UnitConversion';
 import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { OxygenDropDownComponent } from './oxygen-dropdown.component';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
+import { renderOnPush } from '../../../testing/onPush.testing';
 
 export class OxygenDropDownPage {
     constructor(private fixture: ComponentFixture<OxygenDropDownComponent>) { }
@@ -24,12 +26,13 @@ describe('Oxygen DropDown component', () => {
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
-    providers: [UnitConversion,
-        InputControls, DecimalPipe,
-        ValidatorGroups, OptionsService
-    ],
-    imports: [RouterTestingModule.withRoutes([]), ReactiveFormsModule, OxygenDropDownComponent]
-})
+            providers: [UnitConversion,
+                InputControls, DecimalPipe,
+                ValidatorGroups, OptionsService,
+                provideTestTranslate()
+            ],
+            imports: [RouterTestingModule.withRoutes([]), ReactiveFormsModule, OxygenDropDownComponent]
+        })
             .compileComponents();
     });
 
@@ -83,7 +86,7 @@ describe('Oxygen DropDown component', () => {
     describe('Apply Standard gas', () => {
         beforeEach(() => {
             fixture.detectChanges();
-            spyOn(component.standardGasApplied, 'emit');
+            vi.spyOn(component.standardGasApplied, 'emit').mockImplementation(() => {});
             component.assignStandardGas('Oxygen');
         });
 
@@ -92,7 +95,24 @@ describe('Oxygen DropDown component', () => {
         });
 
         it('Fires event', () => {
-            expect(component.standardGasApplied.emit).toHaveBeenCalledOnceWith('Oxygen');
+            expect(component.standardGasApplied.emit).toHaveBeenCalledExactlyOnceWith('Oxygen');
         });
+    });
+});
+
+describe('Oxygen DropDown component OnPush', () => {
+    it('renders invalid state after parent patched form outside Angular events', async () => {
+        TestBed.configureTestingModule({
+            providers: [UnitConversion, InputControls, DecimalPipe, ValidatorGroups, OptionsService, provideTestTranslate()],
+            imports: [RouterTestingModule.withRoutes([]), ReactiveFormsModule, OxygenDropDownComponent]
+        });
+        const fixture = await renderOnPush(OxygenDropDownComponent);
+        const control = fixture.componentInstance.nitroxForm.get('o2');
+
+        control?.markAsDirty();
+        control?.setValue(-1000);
+        await fixture.whenStable();
+
+        expect((fixture.nativeElement as HTMLElement).querySelector('.is-invalid')).not.toBeNull();
     });
 });

@@ -1,7 +1,7 @@
 import {
     Tank, Ceiling, EventType,
-    Salinity, SafetyStop,
-    TissueOverPressures
+    Salinity, SafetyStop, CircuitType,
+    TissueOverPressures, ComputerData, RunTimePoint
 } from 'scuba-physics';
 import { ViewState } from './views.model';
 
@@ -38,6 +38,9 @@ export interface DiveDto {
 export interface AppOptionsDto {
     imperialUnits: boolean;
     isComplex: boolean;
+    consumptionInLiters: boolean;
+    /** Rebreather waypoints show the bailout profile, optional because of upgrade */
+    showBailoutProfile?: boolean;
     language: string;
     maxDensity: number;
     primaryTankReserve: number;
@@ -56,7 +59,7 @@ export interface ITankBound {
     id: number;
     /** in bars to avoid conversions */
     workingPressureBars: number;
-    tank: Tank;
+    tank: Readonly<Tank>;
 }
 
 export interface PlanRequestDto {
@@ -65,18 +68,28 @@ export interface PlanRequestDto {
     /** Only the source plan segments defined by user */
     plan: SegmentDto[];
     options: OptionsDto;
+    /** needed by rebreathers, where the breathed gas depends on the diver */
+    diver: DiverDto;
     previousTissues: LoadedTissueDto[];
     surfaceInterval: number;
 }
 
-export interface ProfileRequestDto extends PlanRequestDto {
-}
+export type ProfileRequestDto = PlanRequestDto;
 
 export interface DiveInfoRequestDto extends PlanRequestDto{
     eventOptions: EventOptionsDto;
     calculatedProfile: SegmentDto[];
     /** At end of the calculated profile, not previous one */
     calculatedTissues: LoadedTissueDto[];
+    /** CNS % at end of previous dive, 0 for first dive */
+    previousCns: number;
+    /** Daily CNS exposures at end of previous dive, empty for first dive */
+    previousCnsExposures: CnsExposureDto[];
+}
+
+export interface CnsExposureDto {
+    duration: number;
+    cns: number;
 }
 
 export interface EventOptionsDto {
@@ -87,7 +100,11 @@ export interface DiveInfoResultDto {
     diveId: number;
     noDeco: number;
     otu: number;
+    /** CNS % at end of the dive including residual CNS from previous dive */
     cns: number;
+    /** CNS % of the daily limit consumed by all dives within last 24 hours */
+    dailyCns: number;
+    cnsExposures: CnsExposureDto[];
     density: DensityDto;
     averageDepth: number;
     events: EventDto[];
@@ -95,8 +112,23 @@ export interface DiveInfoResultDto {
     offgasingStartTime: number;
     offgasingStartDepth: number;
     ceilings: Ceiling[];
-    /* not used yet */
-    tissues: LoadedTissueDto[][];
+    /** Tissues history sampled at the same times as the ceilings, see DtoSerialization.packTissuesHistory */
+    tissues: Float64Array;
+    tissueOverPressures: TissueOverPressures[];
+}
+
+/** Tissues after the dive, while the diver rests on the surface */
+export interface RestIntervalRequestDto {
+    /** tissues at end of the dive */
+    tissues: LoadedTissueDto[];
+    /** m.a.s.l. */
+    altitude: number;
+    /** seconds */
+    restInterval: number;
+}
+
+export interface RestIntervalResultDto {
+    /** one sample per second of the rest interval */
     tissueOverPressures: TissueOverPressures[];
 }
 
@@ -117,6 +149,7 @@ export interface EventDto {
     type: EventType;
     message?: string;
     gas?: GasDto;
+    value?: number;
 }
 
 export interface CalculatedProfileDto {
@@ -151,8 +184,18 @@ export interface ConsumptionOptionsDto {
 export interface ConsumedDto {
     /** Tank id */
     id: number;
-    // Using pressure instead of volumes, to prevent precision loss when serializing, volume isn't rounded anyway.
+    // Liters, the primary value of the consumption calculation, bars are derived by the Tank.
+    consumedVolume: number;
+    reserveVolume: number;
+}
+
+export interface ConsumedGasDto {
+    gas: GasDto;
+    /** Available gas in liters */
+    total: number;
+    /** Consumed gas in liters */
     consumed: number;
+    /** Reserve in liters */
     reserve: number;
 }
 
@@ -161,6 +204,8 @@ export interface ConsumptionResultDto {
     maxTime: number;
     timeToSurface: number;
     tanks: ConsumedDto[];
+    /** Consumption grouped by gas, calculated together with tanks consumption */
+    gases: ConsumedGasDto[];
     emergencyAscent: SegmentDto[];
 }
 
@@ -219,6 +264,29 @@ export interface OptionsDto {
     problemSolvingDuration: number;
     /** optional because of upgrade */
     airBreaks?: AirBreaksDto;
+    /** optional because of upgrade, missing means open circuit */
+    rebreather?: RebreatherDto;
+}
+
+export interface RebreatherDto {
+    circuit: CircuitType;
+    /** liters/minute */
+    metabolicO2: number;
+    /** liters */
+    loopVolume: number;
+    injectionRatio: number;
+    /** mCCR target ppO2 in bars, optional because of upgrade */
+    setpoint?: number;
+    /** mCCR oxygen flow in liters/minute, optional because of upgrade */
+    o2Flow?: number;
+    /** eCCR setpoint in bars shallower than the switch depth, optional because of upgrade */
+    descentSetpoint?: number;
+    /** eCCR setpoint in bars deeper than the switch depth, optional because of upgrade */
+    bottomSetpoint?: number;
+    /** eCCR setpoint in bars from the deepest point, optional because of upgrade */
+    decoSetpoint?: number;
+    /** eCCR setpoint switch depth in meters, optional because of upgrade */
+    setpointSwitchDepth?: number;
 }
 
 export interface QuizSessionDto {
@@ -228,3 +296,54 @@ export interface QuizSessionDto {
     totalScore: number;
     trophyGained: boolean;
 }
+
+export interface ComputerRequestDto extends PlanRequestDto {
+    /** Identifies the calculation, messages of interrupted calculations are ignored */
+    calculationId: number;
+    /** Already calculated profile of the dive: user defined segments followed by the calculated ascent */
+    profile: SegmentDto[];
+    /** Already calculated ceilings of the profile */
+    ceilings: CeilingDto[];
+    /**
+     * Already calculated tissues history of the profile, sampled at the same times as the ceilings,
+     * see DtoSerialization.packTissuesHistory
+     */
+    tissues: Float64Array;
+    /** All events of the profile calculated by the algorithm, not filtered by ignored issues */
+    events: EventDto[];
+}
+
+/** Ceiling after the transfer to the worker, plain object without the methods of Ceiling */
+export interface CeilingDto {
+    /** in seconds since start of the dive */
+    time: number;
+    /** in meters */
+    depth: number;
+}
+
+export interface ComputerStartedDto {
+    calculationId: number;
+    type: 'started';
+    /** Count of points, which will follow */
+    total: number;
+    events: ComputerData['events'];
+}
+
+/** Object references can't be transferred, so next stop is index in the events */
+export interface RunTimePointDto extends Omit<RunTimePoint, 'nextStop'> {
+    nextStopIndex?: number;
+}
+
+export interface ComputerPointDto {
+    calculationId: number;
+    type: 'point';
+    index: number;
+    point: RunTimePointDto;
+}
+
+export interface ComputerFinishedDto {
+    calculationId: number;
+    type: 'finished';
+}
+
+export type ComputerResultDto = ComputerStartedDto | ComputerPointDto | ComputerFinishedDto;

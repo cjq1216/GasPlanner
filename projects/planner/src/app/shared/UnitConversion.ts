@@ -17,6 +17,10 @@ export class UnitConversion {
      * 用于通知 Diver 组件立即刷新，因为它们在同一视图中
      * 其他组件会在下次显示时刷新
      */
+    /**
+     * Only to be able immediately refresh Diver component, since in the same view.
+     * Other components refresh next time their are shown.
+     */
     public ranges$: BehaviorSubject<RangeConstants>;
     private _ranges: RangeConstants;
     private _imperialUnits = false;
@@ -230,6 +234,7 @@ export class UnitConversion {
      * @param workingPressure 工作压力(巴)
      * @returns 当前单位系统的气瓶容量值
      */
+    /** working pressure in bars */
     public fromTankLiters(liters: number, workingPressure: number): number {
         return this.current.fromTankLiters(liters, workingPressure);
     }
@@ -240,6 +245,7 @@ export class UnitConversion {
      * @param workingPressure 工作压力(巴)
      * @returns 升为单位的容量
      */
+    /** working pressure in bars */
     public toTankLiters(cuftVolume: number, workingPressure: number): number {
         return this.current.toTankLiters(cuftVolume, workingPressure);
     }
@@ -287,6 +293,7 @@ export class UnitConversion {
  * 定义潜水规划应用中所有数值输入的范围和标签
  * 所有数值均使用当前单位系统的单位，非公制归一化值
  */
+/** All numeric values are in current units of the provider, e.g. not normalized to metrics only. */
 export interface RangeConstants {
     /** 当前单位系统的 Units 对象，提供单位转换方法 */
     units: Units;
@@ -318,9 +325,28 @@ export interface RangeConstants {
     diverRmv: [number, number];
     /** 潜水员呼吸率标签 */
     diverRmvLabel: string;
+    /** pSCR ratio of breathed to dumped volume, without units */
+    injectionRatio: [number, number];
+    injectionRatioLabel: string;
+    /** Rebreather diver oxygen consumption in volume per minute */
+    metabolicO2: [number, number];
+    metabolicO2Label: string;
+    /** mCCR oxygen partial pressure held by the diver in bars */
+    setpoint: [number, number];
+    setpointLabel: string;
+    /** mCCR needle valve oxygen flow in volume per minute */
+    o2Flow: [number, number];
+    o2FlowLabel: string;
+    /** Rebreather breathing loop volume */
+    loopVolume: [number, number];
+    loopVolumeLabel: string;
+    /** eCCR depth to switch from descent to bottom setpoint */
+    setpointSwitchDepth: [number, number];
+    setpointSwitchDepthLabel: string;
     /** 氧分压范围 [最小值, 最大值] */
     ppO2: [number, number];
     /** RMV 值保留的小数位数 */
+    /** Number of decimal places to round rmv values */
     rmvRounding: number;
     /** 深度范围 [最小值, 最大值] */
     depth: [number, number];
@@ -341,6 +367,7 @@ export interface RangeConstants {
     /** 最后一个减压站深度标签 */
     lastStopDepthLabel: string;
     /** 潜水时长范围 [最小值, 最大值]，仅指潜水时长，不包含气体切换等其他时长 */
+    /** Dive duration only, the other durations like gas switch, solve problem are defined directly in the UI */
     duration: [number, number];
     /** 潜水时长标签 */
     durationLabel: string;
@@ -364,11 +391,11 @@ export interface RangeConstants {
     decoStopDistance: [number, number];
     /** 减压站间距标签 */
     decoStopDistanceLabel: string;
+
 }
 
 /** 每分钟单位的分隔符 */
 const perMinute = '/min';
-
 /**
  * 生成范围标签字符串
  * @param range 数值范围 [最小值, 最大值]
@@ -405,6 +432,18 @@ class MetricRanges implements RangeConstants {
     public readonly diverRmv: [number, number] = [5, 90];
     /** 潜水员呼吸率标签 */
     public readonly diverRmvLabel: string = toLabel(this.diverRmv, this.units.volumeShortcut + perMinute);
+    public readonly injectionRatio: [number, number] = [4, 20];
+    public readonly injectionRatioLabel: string = toLabel(this.injectionRatio, '');
+    public readonly metabolicO2: [number, number] = [0.5, 4];
+    public readonly metabolicO2Label: string = toLabel(this.metabolicO2, this.units.volumeShortcut + perMinute);
+    public readonly setpoint: [number, number] = [0.4, 1.6];
+    public readonly setpointLabel: string = toLabel(this.setpoint, 'bar');
+    public readonly o2Flow: [number, number] = [0.3, 3];
+    public readonly o2FlowLabel: string = toLabel(this.o2Flow, this.units.volumeShortcut + perMinute);
+    public readonly loopVolume: [number, number] = [2, 10];
+    public readonly loopVolumeLabel: string = toLabel(this.loopVolume, this.units.volumeShortcut);
+    public readonly setpointSwitchDepth: [number, number] = [3, 30];
+    public readonly setpointSwitchDepthLabel: string = toLabel(this.setpointSwitchDepth, this.units.lengthShortcut);
     /** 潜水时长范围: 1-1440分钟(24小时) */
     public readonly duration: [number, number] = [1, 1440];
     /** 潜水时长标签 */
@@ -491,6 +530,19 @@ class ImperialRanges implements RangeConstants {
     public readonly diverRmv: [number, number] = [0.17, 3.178];
     /** 潜水员呼吸率标签 */
     public readonly diverRmvLabel: string = toLabel(this.diverRmv, this.units.volumeShortcut + perMinute);
+    public readonly injectionRatio: [number, number] = [4, 20];
+    public readonly injectionRatioLabel: string = toLabel(this.injectionRatio, '');
+    public readonly metabolicO2: [number, number] = [0.017, 0.142];
+    public readonly metabolicO2Label: string = toLabel(this.metabolicO2, this.units.volumeShortcut + perMinute);
+    public readonly setpoint: [number, number] = [0.4, 1.6];
+    public readonly setpointLabel: string = toLabel(this.setpoint, 'bar');
+    // rounded outwards, so the metric limits converted to imperial still fit
+    public readonly o2Flow: [number, number] = [0.01, 0.106];
+    public readonly o2FlowLabel: string = toLabel(this.o2Flow, this.units.volumeShortcut + perMinute);
+    public readonly loopVolume: [number, number] = [0.07, 0.354];
+    public readonly loopVolumeLabel: string = toLabel(this.loopVolume, this.units.volumeShortcut);
+    public readonly setpointSwitchDepth: [number, number] = [10, 100];
+    public readonly setpointSwitchDepthLabel: string = toLabel(this.setpointSwitchDepth, this.units.lengthShortcut);
     /** 潜水时长范围: 1-1440分钟(24小时) */
     public readonly duration: [number, number] = [1, 1440];
     /** 潜水时长标签 */

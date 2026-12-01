@@ -2,10 +2,11 @@ import { SelectedWaypoint } from './selectedwaypointService';
 import { inject, TestBed } from '@angular/core/testing';
 import { ProfileTissues, Segment, StandardGases } from 'scuba-physics';
 import { UnitConversion } from './UnitConversion';
-import {ReloadDispatcher} from './reloadDispatcher';
-import {DiveSchedules} from './dive.schedules';
-import {TestBedExtensions} from './TestbedExtensions.spec';
+import { ReloadDispatcher } from './reloadDispatcher';
+import { DiveSchedules } from './dive.schedules';
+import { TestBedExtensions } from './TestbedExtensions.testing';
 import { WayPoint } from './wayPoint';
+import { provideTestTranslate } from '../../testing/translate-testing.helpers';
 
 describe('Selected Waypoint', () => {
     const segment = new Segment(5, 10, StandardGases.air, 60);
@@ -14,6 +15,7 @@ describe('Selected Waypoint', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [
+                provideTestTranslate(),
                 SelectedWaypoint,
                 UnitConversion, ReloadDispatcher,
                 DiveSchedules
@@ -56,7 +58,7 @@ describe('Selected Waypoint', () => {
             });
 
             const dive = schedules.selected.diveResult;
-            dive.updateProfile(TestBedExtensions.sampleWayPoints(), ProfileTissues.createAtSurface(0));
+            dive.updateProfile(TestBedExtensions.sampleWayPoints(), ProfileTissues.createAtSurface(0), []);
             sut.selectedTimeStamp = '1/1/1970 0:8:00';
             const expected = schedules.selected.diveResult.wayPoints[1];
 

@@ -1,4 +1,5 @@
-import { test, expect, Page, type Locator, BrowserContext } from '@playwright/test';
+import { test, expect } from './fixtures';
+import { Page, type Locator } from '@playwright/test';
 
 class DiveInfoPage {
     private readonly timeValueSelector = '#total-dive-time-value';
@@ -108,19 +109,12 @@ class LearnPage {
 }
 
 test.describe('Dive planner smoke tests', () => {
-    let context: BrowserContext;
     let page: Page;
 
-    test.beforeEach(async ({ browser }) => {
-        context = await browser.newContext();
-        page = await context.newPage();
+    test.beforeEach(async ({ page: testPage }) => {
+        page = testPage;
 
         await page.goto('/');
-        await page.evaluate(() => {
-            // TODO remove dirty hack to close the learn popup, after we replace the popups
-            localStorage.setItem('quizShown', 'confirmed');
-        });
-        await page.reload();
     });
 
     test('should show total dive time and display six waypoint rows', async () => {
@@ -174,5 +168,17 @@ test.describe('Dive planner smoke tests', () => {
 
         const nextButton = learnPage.getNextButton();
         await expect(nextButton).toBeVisible();
+    });
+
+    test('should switch application language from the navbar and persist the choice', async () => {
+        await page.click('#languageMenu');
+        await page.getByText('Deutsch').click();
+
+        await expect(page.locator('html')).toHaveAttribute('lang', 'de');
+        await expect(page.getByText('Rechner', { exact: true })).toBeVisible();
+        await expect(page.locator('#app-manifest')).toHaveAttribute('href', 'manifest.de.webmanifest');
+
+        await page.reload();
+        await expect(page.locator('html')).toHaveAttribute('lang', 'de');
     });
 });

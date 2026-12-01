@@ -1,12 +1,14 @@
 import {
     AppPreferencesDto, DiverDto, GasDto,
-    OptionsDto, SegmentDto, TankDto, DiveDto
+    OptionsDto, RebreatherDto, SegmentDto, TankDto, DiveDto
 } from './serialization.model';
 import _ from 'lodash';
-import { Precision, SafetyStop, Salinity, Time, Units } from 'scuba-physics';
+import { CircuitType, Precision, RebreatherDefaults, RebreatherTanks, SafetyStop, Salinity, Time, Units } from 'scuba-physics';
 import { RangeConstants, UnitConversion } from './UnitConversion';
 
 export class PlanValidation {
+    /** Only circuits, which the planner is able to calculate */
+    private static readonly supportedCircuits: CircuitType[] = [CircuitType.oc, CircuitType.pscr, CircuitType.mccr, CircuitType.eccr];
     private ranges: RangeConstants;
     private units: Units;
     private durationRange: [number, number];
@@ -50,7 +52,8 @@ export class PlanValidation {
         const segmentsValid = this.allSegmentsValid(plan.plan, maxTankId, contentRanges);
         const optionsValid = this.optionsValid(plan.options);
         const diverValid = this.diverValid(plan.diver);
-        return tanksValid && segmentsValid && optionsValid && diverValid;
+        const rebreatherTanksValid = this.rebreatherTanksValid(plan);
+        return tanksValid && segmentsValid && optionsValid && diverValid && rebreatherTanksValid;
     }
 
     private selectContentRanges(isComplex: boolean): [[number, number], [number, number]] {
@@ -132,7 +135,58 @@ export class PlanValidation {
         this.isInRange(options.maxDecoPpO2, this.ranges.ppO2) &&
         this.isInRange(options.problemSolvingDuration, [1, 100]) &&
         options.safetyStop in SafetyStop &&
-        options.salinity in Salinity;
+        options.salinity in Salinity &&
+        this.rebreatherValid(options.rebreather);
+    }
+
+    /** Missing rebreather means open circuit */
+    private rebreatherValid(rebreather: RebreatherDto | undefined): boolean {
+        if (!rebreather) {
+            return true;
+        }
+
+        const metabolicO2 = this.units.fromLiter(rebreather.metabolicO2);
+        return PlanValidation.supportedCircuits.includes(rebreather.circuit) &&
+            this.isInRange(rebreather.injectionRatio, this.ranges.injectionRatio) &&
+            this.isInRange(metabolicO2, this.ranges.metabolicO2) &&
+            this.isOptionalInRange(rebreather.setpoint, this.ranges.setpoint) &&
+            this.isOptionalVolumeInRange(rebreather.o2Flow, this.ranges.o2Flow) &&
+            this.isOptionalVolumeInRange(rebreather.loopVolume, this.ranges.loopVolume) &&
+            this.eccrSetpointsValid(rebreather);
+    }
+
+    private eccrSetpointsValid(rebreather: RebreatherDto): boolean {
+        const descent = rebreather.descentSetpoint ?? RebreatherDefaults.descentSetpoint;
+        const bottom = rebreather.bottomSetpoint ?? RebreatherDefaults.bottomSetpoint;
+        const descentNotAboveBottom = rebreather.circuit !== CircuitType.eccr || descent <= bottom;
+        const switchDepth = rebreather.setpointSwitchDepth;
+        const switchDepthValid = switchDepth === undefined || this.isLengthInRange(switchDepth, this.ranges.setpointSwitchDepth);
+
+        return this.isOptionalInRange(rebreather.descentSetpoint, this.ranges.setpoint) &&
+            this.isOptionalInRange(rebreather.bottomSetpoint, this.ranges.setpoint) &&
+            this.isOptionalInRange(rebreather.decoSetpoint, this.ranges.setpoint) &&
+            switchDepthValid && descentNotAboveBottom;
+    }
+
+    /** missing values (older data) are replaced by defaults */
+    private isOptionalInRange(value: number | undefined, range: [number, number]): boolean {
+        return value === undefined || this.isInRange(value, range);
+    }
+
+    /** volume in liters, range in current units */
+    private isOptionalVolumeInRange(liters: number | undefined, range: [number, number]): boolean {
+        return liters === undefined || this.isInRange(this.units.fromLiter(liters), range);
+    }
+
+    /** Closed circuit rebreathers (mCCR, eCCR) need the diluent and oxygen as the second tank */
+    private rebreatherTanksValid(plan: DiveDto): boolean {
+        const circuit = plan.options.rebreather?.circuit;
+        if (circuit !== CircuitType.mccr && circuit !== CircuitType.eccr) {
+            return true;
+        }
+
+        const oxygen = plan.tanks[RebreatherTanks.oxygenIndex];
+        return !!oxygen && oxygen.gas.fO2 === 1 && oxygen.gas.fHe === 0;
     }
 
     private diverValid(diver: DiverDto): boolean {
@@ -144,7 +198,12 @@ export class PlanValidation {
     }
 
     private allDivesSimple(dives: DiveDto[]): boolean {
-        return _(dives).every(d => d.plan.length === 2 && d.tanks.length === 1);
+        return _(dives).every(d => d.plan.length === 2 && d.tanks.length === 1 && this.isOpenCircuit(d.options));
+    }
+
+    /** rebreathers are available only in complex view */
+    private isOpenCircuit(options: OptionsDto): boolean {
+        return !options.rebreather || options.rebreather.circuit === CircuitType.oc;
     }
 
     private isRmvValid(rmvLiters: number): boolean {

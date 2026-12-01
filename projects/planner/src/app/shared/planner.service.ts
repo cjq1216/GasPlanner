@@ -3,15 +3,15 @@ import { takeUntil } from 'rxjs';
 import { WayPointsService } from './waypoints.service';
 import { WorkersFactoryCommon } from './serial.workers.factory';
 import {
-    CalculatedProfile, Precision,
-    LoadedTissue
+    CalculatedProfile, Precision
 } from 'scuba-physics';
 import {
     ConsumptionResultDto, ConsumptionRequestDto, EventOptionsDto,
-    ProfileRequestDto, ProfileResultDto, DiveInfoResultDto, ITankBound,
+    ProfileRequestDto, ProfileResultDto, DiveInfoResultDto,
     DiveInfoRequestDto, CalculatedProfileDto, PlanRequestDto
 } from './serialization.model';
 import { DtoSerialization } from './dtoSerialization';
+import { PlanRequestFactory } from './planRequestFactory';
 import { IBackgroundTask } from '../workers/background-task';
 import { Streamed } from './streamed';
 import { DiveSchedule, DiveSchedules } from './dive.schedules';
@@ -22,7 +22,7 @@ import { ViewSwitchService } from './viewSwitchService';
 import { WayPoint } from './wayPoint';
 import { ApplicationSettingsService } from './ApplicationSettings';
 import { IgnoredIssuesService } from './IgnoredIssues.service';
-import { BoundEvent } from "./models";
+import { BoundEvent } from './models';
 
 
 @Injectable()
@@ -68,15 +68,16 @@ export class PlannerService extends Streamed {
      * 验证潜水 ID 有效性，标记计算开始，创建并提交档案计算任务到后台 worker
      * @param diveId 潜水计划 ID
      */
+    /** Not called by default, needs to be called manually */
     public calculate(diveId: number): void {
-        if(!this.schedules.validId(diveId)) {
+        const dive = this.schedules.byId(diveId);
+        if(!dive) {
             return;
         }
 
         Logger.debug(`Planner calculated: ${diveId}`);
         this.schedules.markStart(diveId);
-        const dive = this.schedules.byId(diveId)!;
-        const profileRequest = this.createPlanRequest(dive) as ProfileRequestDto;
+        const profileRequest = this.createPlanRequest(dive);
         this.profileTask.calculate(profileRequest);
     }
 
@@ -87,22 +88,24 @@ export class PlannerService extends Streamed {
      * @param result 后台 worker 返回的档案计算结果
      */
     private continueCalculation(result: ProfileResultDto): void {
-        // 潜水删除后 ID 可能重新分配，可能将结果分配给错误的潜水
-        // 但后续会有 schedule 来修复这个问题
-        if(!this.schedules.validId(result.diveId)) {
+        // still we may assign result to wrong dive after a dive is removed and Ids are rearranged
+        // but there should be following schedule to fix it
+        const dive = this.schedules.byId(result.diveId);
+        if(!dive) {
             return;
         }
 
-        const dive = this.schedules.byId(result.diveId)!;
         const tankData = dive.tanksService.tankData;
         const calculatedProfile = DtoSerialization.toProfile(result.profile, tankData);
         const diveResult = dive.diveResult;
         const wayPoints = this.wayPointsFromResult(calculatedProfile);
-        diveResult.updateProfile(wayPoints, calculatedProfile.finalTissues);
+        const profile = calculatedProfile.errors.length > 0 ? [] : calculatedProfile.segments;
+        diveResult.updateProfile(wayPoints, calculatedProfile.finalTissues, profile);
 
         if (diveResult.endsOnSurface) {
             this.processCalculatedProfile(result.profile, dive);
         } else {
+            // fires info finished before the profile finished, case of error it doesn't matter
             // 在档案结束前触发 info finished，出错时不影响
             diveResult.endFailed();
             this.sendFailedEvents();
@@ -120,6 +123,9 @@ export class PlannerService extends Streamed {
         infoRequest.calculatedProfile = calculatedProfile.segments;
         infoRequest.calculatedTissues = calculatedProfile.finalTissues;
         infoRequest.eventOptions = this.createEventOptions();
+        const previousResult = this.schedules.previousDiveResult(dive.id);
+        infoRequest.previousCns = previousResult?.cns ?? 0;
+        infoRequest.previousCnsExposures = previousResult?.cnsExposures ?? [];
         this.diveInfoTask.calculate(infoRequest);
 
         // 获取前一次潜水结束时的组织惰性气体状态，用于计算间隔时间后的脱饱和
@@ -152,15 +158,7 @@ export class PlannerService extends Streamed {
      */
     private createPlanRequest(dive: DiveSchedule): PlanRequestDto {
         const previousTissues = this.schedules.previousDiveTissues(dive.id);
-        const serializableTanks = dive.tanksService.tanks as ITankBound[];
-        return {
-            diveId: dive.id,
-            tanks: DtoSerialization.fromTanks(serializableTanks),
-            plan: DtoSerialization.fromSegments(dive.depths.segments),
-            options: DtoSerialization.fromOptions(dive.optionsService.getOptions()),
-            previousTissues: DtoSerialization.fromTissues(previousTissues),
-            surfaceInterval: dive.surfaceInterval
-        };
+        return PlanRequestFactory.create(dive, previousTissues);
     }
 
     /**
@@ -182,6 +180,7 @@ export class PlannerService extends Streamed {
      * 由于无法区分哪个档案失败，采取保守策略：重置所有潜水的计算状态并发送失败事件
      */
     private profileFailed(): void {
+        // We are unable to distinguish, which profile failed, so panic and reset all.
         // 无法确定是哪个档案失败，所以重置所有潜水的结果
         this.schedules.dives.forEach(d => d.diveResult.endFailed());
         this.sendFailedEvents();
@@ -194,11 +193,11 @@ export class PlannerService extends Streamed {
      * @param diveInfoResult 潜水信息计算结果
      */
     private finishDiveInfo(diveInfoResult: DiveInfoResultDto): void {
-        if(!this.schedules.validId(diveInfoResult.diveId)) {
+        const dive = this.schedules.byId(diveInfoResult.diveId);
+        if(!dive) {
             return;
         }
 
-        const dive = this.schedules.byId(diveInfoResult.diveId)!;
         const diveResult = dive.diveResult;
         const events = DtoSerialization.toEvents(diveInfoResult.events);
         // 过滤掉用户在设置中忽略的事件类型
@@ -216,10 +215,15 @@ export class PlannerService extends Streamed {
             diveInfoResult.otu,
             diveInfoResult.cns,
             density,
+            // ceilings and overpressures have simple data, no custom conversion needed
             // ceilings and overpressures 数据的结构简单，无需自定义转换
             diveInfoResult.ceilings,
             diveInfoResult.tissueOverPressures,
-            filteredEvents
+            filteredEvents,
+            diveInfoResult.dailyCns,
+            diveInfoResult.cnsExposures,
+            events.items,
+            diveInfoResult.tissues
         );
         this.fireFinishedEvents(dive);
     }
@@ -231,15 +235,21 @@ export class PlannerService extends Streamed {
      * @param result 气体消耗计算结果
      */
     private finishConsumption(result: ConsumptionResultDto): void {
-        if(!this.schedules.validId(result.diveId)) {
+        const dive = this.schedules.byId(result.diveId);
+        if(!dive) {
             return;
         }
 
-        const dive = this.schedules.byId(result.diveId)!;
         const tanks = dive.tanksService;
+        // result of a plan with other tanks arrived after the tanks were changed, the following result will be applied
+        if (result.tanks.length !== tanks.tanks.length) {
+            return;
+        }
+
         tanks.copyTanksConsumption(result.tanks);
         const diveResult = dive.diveResult;
         const turnPressure = tanks.calculateTurnPressure();
+        // this needs to be moved to each gas or do we have other option?
         // 是否需要返回的判断逻辑待优化，可能需要移到每个气体配置中
         const needsReturn = dive.depths.needsReturn && tanks.singleTank;
         const turnTime = Precision.floor(dive.depths.planDuration / 2);
@@ -247,6 +257,7 @@ export class PlannerService extends Streamed {
         const ascentStart = dive.depths.startAscentTime;
         // 计算紧急上升的 waypoints，从开始上升的时间点计算
         const emergencyAscent = this.waypoints.calculateWayPoints(emergencyAscentSegments, ascentStart);
+        const consumedGases = DtoSerialization.toConsumedGases(result.gases);
 
         diveResult.updateConsumption(
             result.maxTime,
@@ -257,6 +268,7 @@ export class PlannerService extends Streamed {
             needsReturn,
             !tanks.enoughGas,
             emergencyAscent,
+            consumedGases
         );
 
         this.fireFinishedEvents(dive);
@@ -291,6 +303,9 @@ export class PlannerService extends Streamed {
      * 发送空的 waypoints 和 info 事件，让界面重置显示
      */
     private sendFailedEvents(): void {
+        // Fire events, because there will be no continuation.
+        // But we dont know which one.
+        // It is Ok to send waypoints calculated, since they are already set to empty.
         // 发送失败事件，但无法确定是哪个潜水失败
         // 发送空的 waypoints 是安全的，因为它们已经被设置为空
         this.dispatcher.sendWayPointsCalculated();

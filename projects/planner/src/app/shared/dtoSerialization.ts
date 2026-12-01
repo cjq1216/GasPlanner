@@ -2,17 +2,21 @@ import _ from 'lodash';
 import {
     CalculatedProfile, Diver, Events, Event, Gas,
     HighestDensity, Options, Segment, Tank, Tanks,
-    AirBreakOptions, LoadedTissues, CalculatedProfileStatistics
+    AirBreakOptions, LoadedTissues, CalculatedProfileStatistics, ConsumedGas,
+    RebreatherOptions, Compartments, LoadedTissue
 } from 'scuba-physics';
 import {
     AirBreaksDto,
-    CalculatedProfileDto, ConsumedDto, DensityDto,
+    CalculatedProfileDto, ConsumedDto, ConsumedGasDto, DensityDto,
     DiverDto, EventDto, GasDto, ITankBound, LoadedTissueDto,
-    OptionsDto, SegmentDto, TankDto
+    OptionsDto, RebreatherDto, SegmentDto, TankDto
 } from './serialization.model';
 
 /** Serialization used to store preferences and for communication with background workers */
 export class DtoSerialization {
+    /** Nitrogen and helium pressure of every compartment in one sample of packed tissues history */
+    public static readonly valuesPerTissuesSample = Compartments.buhlmannZHL16C.length * 2;
+
     public static toTanks(source: TankDto[]): Tank[] {
         const result: Tank[] = [];
         source.forEach(tank => {
@@ -51,13 +55,29 @@ export class DtoSerialization {
             const tank = tanks[index];
             const converted = {
                 id: tank.id,
-                consumed: tank.consumed,
-                reserve: tank.reserve
+                consumedVolume: tank.consumedVolume,
+                reserveVolume: tank.reserveVolume
             };
             result.push(converted);
         }
 
         return result;
+    }
+
+    public static fromConsumedGases(gases: ConsumedGas[]): ConsumedGasDto[] {
+        return gases.map(g => ({
+            gas: DtoSerialization.fromGas(g.gas),
+            total: g.total,
+            consumed: g.consumed,
+            reserve: g.reserve
+        }));
+    }
+
+    public static toConsumedGases(gases: ConsumedGasDto[]): ConsumedGas[] {
+        return gases.map(g => {
+            const gas = DtoSerialization.toGas(g.gas);
+            return new ConsumedGas(gas, g.total, g.consumed, g.reserve);
+        });
     }
 
     public static toSegments(source: SegmentDto[], tanks: Tank[]): Segment[] {
@@ -125,10 +145,47 @@ export class DtoSerialization {
         })).value() as LoadedTissues;
     }
 
-    /* Not used yet */
-    public static toTissuesHistory(tissuesHistory: LoadedTissueDto[][]): LoadedTissues[] {
-        return _(tissuesHistory).map(t => DtoSerialization.toTissues(t))
-            .value();
+    /**
+     * Packs the tissues history to one array of numbers, which is transferred to and from the workers as one block of memory.
+     * Transfer of the history as objects takes hundreds of milliseconds for long dives.
+     * Every sample contains nitrogen and helium pressure of every compartment in order of the compartments.
+     */
+    public static packTissuesHistory(tissuesHistory: LoadedTissues[]): Float64Array {
+        const packed = new Float64Array(tissuesHistory.length * DtoSerialization.valuesPerTissuesSample);
+        let index = 0;
+
+        for (const sample of tissuesHistory) {
+            for (const tissue of sample) {
+                packed[index++] = tissue.pN2;
+                packed[index++] = tissue.pHe;
+            }
+        }
+
+        return packed;
+    }
+
+    /** Reverse of packTissuesHistory */
+    public static unpackTissuesHistory(packed: Float64Array): LoadedTissues[] {
+        const samples = DtoSerialization.tissuesHistorySamples(packed);
+        const tissuesHistory: LoadedTissues[] = [];
+
+        for (let sample = 0; sample < samples; sample++) {
+            const start = sample * DtoSerialization.valuesPerTissuesSample;
+            const tissues: LoadedTissue[] = [];
+
+            for (let index = start; index < start + DtoSerialization.valuesPerTissuesSample; index += 2) {
+                tissues.push({ pN2: packed[index], pHe: packed[index + 1] });
+            }
+
+            tissuesHistory.push(tissues as LoadedTissues);
+        }
+
+        return tissuesHistory;
+    }
+
+    /** Count of samples in packed tissues history */
+    public static tissuesHistorySamples(packed: Float64Array): number {
+        return packed.length / DtoSerialization.valuesPerTissuesSample;
     }
 
     public static fromTissues(tissues: LoadedTissues): LoadedTissueDto[] {
@@ -138,16 +195,12 @@ export class DtoSerialization {
         })).value();
     }
 
-    public static fromTissuesHistory(tissuesHistory: LoadedTissues[]): LoadedTissueDto[][] {
-        return _(tissuesHistory).map(t => DtoSerialization.fromTissues(t))
-            .value();
-    }
-
     public static toEvents(dto: EventDto[]): Events {
         const result = new Events();
         dto.forEach(d => {
             const e = Event.create(d.type, d.timeStamp, d.depth);
             e.message = d.message;
+            e.value = d.value;
 
             if (d.gas) {
                 e.gas = DtoSerialization.toGas(d.gas);
@@ -166,6 +219,7 @@ export class DtoSerialization {
                 depth: e.depth,
                 type: e.type,
                 message: e.message,
+                value: e.value,
             };
 
             if (e.gas) {
@@ -209,7 +263,8 @@ export class DtoSerialization {
             ascentSpeed50perc: options.ascentSpeed50perc,
             descentSpeed: options.descentSpeed,
             problemSolvingDuration: options.problemSolvingDuration,
-            airBreaks: DtoSerialization.fromAirBreaks(options.airBreaks)
+            airBreaks: DtoSerialization.fromAirBreaks(options.airBreaks),
+            rebreather: DtoSerialization.fromRebreather(options.rebreather)
         };
     }
 
@@ -230,6 +285,7 @@ export class DtoSerialization {
         options.descentSpeed = dto.descentSpeed;
         options.problemSolvingDuration = dto.problemSolvingDuration;
         DtoSerialization.toAirBreaks(options.airBreaks, dto.airBreaks);
+        DtoSerialization.toRebreather(options.rebreather, dto.rebreather);
         return options;
     }
 
@@ -263,6 +319,36 @@ export class DtoSerialization {
             oxygenDuration: airBreaks.oxygenDuration,
             bottomGasDuration: airBreaks.bottomGasDuration
         };
+    }
+
+    private static fromRebreather(rebreather: RebreatherOptions): RebreatherDto {
+        return {
+            circuit: rebreather.circuit,
+            metabolicO2: rebreather.metabolicO2,
+            loopVolume: rebreather.loopVolume,
+            injectionRatio: rebreather.injectionRatio,
+            setpoint: rebreather.setpoint,
+            o2Flow: rebreather.o2Flow,
+            descentSetpoint: rebreather.descentSetpoint,
+            bottomSetpoint: rebreather.bottomSetpoint,
+            decoSetpoint: rebreather.decoSetpoint,
+            setpointSwitchDepth: rebreather.setpointSwitchDepth
+        };
+    }
+
+    private static toRebreather(rebreather: RebreatherOptions, rebreatherDto: RebreatherDto | undefined): void {
+        if (rebreatherDto) {
+            rebreather.circuit = rebreatherDto.circuit;
+            rebreather.metabolicO2 = rebreatherDto.metabolicO2;
+            rebreather.loopVolume = rebreatherDto.loopVolume;
+            rebreather.injectionRatio = rebreatherDto.injectionRatio;
+            rebreather.setpoint = rebreatherDto.setpoint ?? rebreather.setpoint;
+            rebreather.o2Flow = rebreatherDto.o2Flow ?? rebreather.o2Flow;
+            rebreather.descentSetpoint = rebreatherDto.descentSetpoint ?? rebreather.descentSetpoint;
+            rebreather.bottomSetpoint = rebreatherDto.bottomSetpoint ?? rebreather.bottomSetpoint;
+            rebreather.decoSetpoint = rebreatherDto.decoSetpoint ?? rebreather.decoSetpoint;
+            rebreather.setpointSwitchDepth = rebreatherDto.setpointSwitchDepth ?? rebreather.setpointSwitchDepth;
+        }
     }
 
     private static toAirBreaks(airBreaks: AirBreakOptions, airBreaksDto: AirBreaksDto | undefined) {

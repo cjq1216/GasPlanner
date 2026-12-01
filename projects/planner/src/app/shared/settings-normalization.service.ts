@@ -73,6 +73,24 @@ export class SettingsNormalizationService {
         options.maxEND = this.fitUnit(u => u, v => v, options.maxEND, this.ranges.narcoticDepth);
         options.lastStopDepth = this.fitUnit(u => u, v => v, options.lastStopDepth, this.ranges.lastStopDepth);
         options.decoStopDistance = this.fitUnit(u => u, v => v, options.decoStopDistance, this.ranges.decoStopDistance);
+        this.normalizeRebreather(options);
+    }
+
+    private normalizeRebreather(options: OptionsService): void {
+        const rebreather = options.getOptions().rebreather;
+        rebreather.injectionRatio = this.fitUnit(u => u, v => v, rebreather.injectionRatio, this.ranges.injectionRatio, 1);
+        rebreather.metabolicO2 = this.fitUnit(v => this.units.fromLiter(v), v => this.units.toLiter(v),
+            rebreather.metabolicO2, this.ranges.metabolicO2, this.units.ranges.rmvRounding);
+        rebreather.setpoint = this.fitUnit(u => u, v => v, rebreather.setpoint, this.ranges.setpoint, 2);
+        rebreather.o2Flow = this.fitUnit(v => this.units.fromLiter(v), v => this.units.toLiter(v),
+            rebreather.o2Flow, this.ranges.o2Flow, this.units.ranges.rmvRounding);
+        rebreather.loopVolume = this.fitUnit(v => this.units.fromLiter(v), v => this.units.toLiter(v),
+            rebreather.loopVolume, this.ranges.loopVolume, this.units.ranges.rmvRounding);
+        rebreather.descentSetpoint = this.fitUnit(u => u, v => v, rebreather.descentSetpoint, this.ranges.setpoint, 2);
+        rebreather.bottomSetpoint = this.fitUnit(u => u, v => v, rebreather.bottomSetpoint, this.ranges.setpoint, 2);
+        rebreather.decoSetpoint = this.fitUnit(u => u, v => v, rebreather.decoSetpoint, this.ranges.setpoint, 2);
+        rebreather.setpointSwitchDepth = this.fitUnit(v => this.units.fromMeters(v), v => this.units.toMeters(v),
+            rebreather.setpointSwitchDepth, this.ranges.setpointSwitchDepth);
     }
 
     private normalizeTanks(tanksService: TanksService): void {
@@ -98,8 +116,8 @@ export class SettingsNormalizationService {
             }
 
             // the rest (consumed and reserve) will be calculated
-            tank.startPressure = this.fitPressureToRange(tank.startPressure, this.ranges.tankPressure);
-            tank.size = this.fitTankSizeToRange(tank.size, t.workingPressureBars, this.ranges.tankSize);
+            t.startPressureBars = this.fitPressureToRange(tank.startPressure, this.ranges.tankPressure);
+            t.sizeLiters = this.fitTankSizeToRange(tank.size, t.workingPressureBars, this.ranges.tankSize);
         });
     }
 

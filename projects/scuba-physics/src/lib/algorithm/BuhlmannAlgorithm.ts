@@ -21,23 +21,94 @@ import {
     SurfaceIntervalAppliedStatistics,
     SurfaceIntervalParameters
 } from './BuhlmannAlgorithmParameters';
+import { BreathingModel, OpenCircuitBreathing } from '../ccr/BreathingModel';
 
 type CreateAlgorithmContext = (
     gases: Gases, segments: Segments, options: Options,
-    depthConverter: DepthConverter, previousTissues: LoadedTissues
+    depthConverter: DepthConverter, breathing: BreathingModel, previousTissues: LoadedTissues
 ) => AlgorithmContext;
 
 export class BuhlmannAlgorithm {
+    /** Prediction of no decompression limit is not calculated beyond this limit in seconds */
+    private static readonly maxPredictedNdl = Time.oneMinute * 1000;
+
     /**
      * Calculates no decompression limit in minutes.
      * Returns positive number or Infinity, in case there is no more tissues loading
      * usually at small depths (bellow 10 meters).
      */
-    public noDecoLimit({ segments, gases, options, surfaceInterval }: AlgorithmParams): number {
+    public noDecoLimit(algorithmParams: AlgorithmParams): number {
+        const { segments, gases, options, surfaceInterval, breathing, startAscentIndex } = algorithmParams;
         const depthConverter = new DepthConverterFactory(options).create();
         const rested = this.applySurfaceInterval(surfaceInterval);
-        const context = AlgorithmContext.createForCeilings(gases, segments, options, depthConverter, rested.finalTissues);
-        return this.swimNoDecoLimit(segments, gases, context);
+        const context = AlgorithmContext.createForCeilings(gases, segments, options, depthConverter, breathing, rested.finalTissues);
+        return this.swimNoDecoLimit(segments, gases, breathing, context, startAscentIndex);
+    }
+
+    /**
+     * Calculates no decompression limit for every second of the dive, as a dive computer shows it.
+     * New limit is predicted when depth or gas changes, ceiling was cleared or before any ceiling,
+     * expecting the diver stays at current depth breathing current gas. Otherwise it counts down.
+     * This method is slow.
+     * @param algorithmParams Not null plan definition, the same as for the decompression method.
+     * @returns Seconds remaining till the ceiling isn't at surface for every second of the calculated profile
+     * (index is runtime in seconds). 0 while the ceiling isn't at surface. Infinity at surface or for more than 1000 minutes.
+     * Empty, if the profile can't be calculated.
+     */
+    public noDecoLimits(algorithmParams: AlgorithmParams): number[] {
+        return Array.from(this.noDecoLimitsSequence(algorithmParams));
+    }
+
+    /**
+     * The same as noDecoLimits, but yields the limit of every second as soon as it is calculated.
+     * Allows to stream the results of this slow calculation.
+     */
+    public *noDecoLimitsSequence(algorithmParams: AlgorithmParams): Generator<number> {
+        const profile = this.decompression(algorithmParams);
+
+        if (profile.errors.length > 0) {
+            return;
+        }
+
+        yield* this.noDecoLimitsOfProfile(algorithmParams, profile.segments);
+    }
+
+    /**
+     * The same as noDecoLimitsSequence, but for already calculated profile of the dive, see the decompression method.
+     * @param dive Not null dive definition: gases, options, breathing model and surface interval. The plan segments aren't used.
+     * @param profile Already calculated profile of the dive: user defined segments followed by the calculated ascent.
+     * Nothing is yielded for empty profile.
+     */
+    public *noDecoLimitsOfProfile(dive: AlgorithmParams, profile: Segment[]): Generator<number> {
+        if (profile.length === 0) {
+            return;
+        }
+
+        const { gases, options, surfaceInterval, breathing } = dive;
+        const depthConverter = new DepthConverterFactory(options).create();
+        const rested = this.applySurfaceInterval(surfaceInterval);
+        const context = AlgorithmContext.createWithoutStatistics(gases, Segments.fromCollection(profile),
+            options, depthConverter, breathing, rested.finalTissues);
+        let previous: number | undefined;
+
+        for (let index = 0; index < profile.length; index++) {
+            const segment = profile[index];
+            context.isAscent = index >= dive.startAscentIndex;
+            let depth = segment.startDepth;
+
+            for (let elapsed = 0; elapsed < segment.duration; elapsed += Time.oneSecond) {
+                const sameLevel = elapsed > 0 && segment.speed === 0;
+                previous = this.noDecoLimitAt(context, depth, segment.gas, sameLevel ? previous : undefined);
+                yield previous;
+                const endDepth = Segment.depthAt(depth, segment.speed, Time.oneSecond);
+                this.swimPart(context, new Segment(depth, endDepth, segment.gas, Time.oneSecond));
+                depth = endDepth;
+            }
+        }
+
+        // the final moment at end of the profile, usually at surface
+        const last = profile[profile.length - 1];
+        yield this.noDecoLimitAt(context, last.endDepth, last.gas, last.speed === 0 ? previous : undefined);
     }
 
     /**
@@ -59,7 +130,7 @@ export class BuhlmannAlgorithm {
             })
         );
 
-        return result as SurfaceIntervalApplied;
+        return result;
     }
 
     /**
@@ -83,7 +154,7 @@ export class BuhlmannAlgorithm {
             })
         );
 
-        return result as SurfaceIntervalAppliedStatistics;
+        return result;
     }
 
     /**
@@ -93,13 +164,14 @@ export class BuhlmannAlgorithm {
      * @param algorithmParams Not null dive definition all parameters see container definition.
      */
     public decompressionStatistics(algorithmParams: AlgorithmParams): CalculatedProfileStatistics {
-        const { segments, gases, options, surfaceInterval } = algorithmParams;
+        const { segments, gases, options, surfaceInterval, breathing } = algorithmParams;
         // No validation here, since profile is already calculated
         const newSegments = segments.copy();
         const rested = this.applySurfaceInterval(surfaceInterval);
         const depthConverter = new DepthConverterFactory(options).create();
-        const context = AlgorithmContext.createForFullStatistics(gases, newSegments, options, depthConverter, rested.finalTissues);
-        this.swimPlan(context);
+        const context = AlgorithmContext.createForFullStatistics(gases, newSegments, options, depthConverter, breathing,
+            rested.finalTissues);
+        this.swimPlan(context, algorithmParams.startAscentIndex);
         return this.toFullProfile(context, algorithmParams);
     }
 
@@ -110,9 +182,9 @@ export class BuhlmannAlgorithm {
      * @param algorithmParams Not null dive definition all parameters see container definition.
      */
     public decompression(algorithmParams: AlgorithmParams): CalculatedProfile {
-        const { segments, gases, options, surfaceInterval } = algorithmParams;
+        const { segments, gases, options, surfaceInterval, breathing } = algorithmParams;
         const newSegments = segments.copy();
-        const errors = this.validate(segments, gases);
+        const errors = this.validate(segments, gases, breathing);
         if (errors.length > 0) {
             const origProfile = newSegments.mergeFlat(segments.length);
             return CalculatedProfile.fromErrors(origProfile, errors);
@@ -120,9 +192,11 @@ export class BuhlmannAlgorithm {
 
         const rested = this.applySurfaceInterval(surfaceInterval);
         const depthConverter = new DepthConverterFactory(options).create();
-        const context = AlgorithmContext.createWithoutStatistics(gases, newSegments, options, depthConverter, rested.finalTissues);
-        this.swimPlan(context);
+        const context = AlgorithmContext.createWithoutStatistics(gases, newSegments, options, depthConverter, breathing,
+            rested.finalTissues);
+        this.swimPlan(context, algorithmParams.startAscentIndex);
         context.markAverageDepth();
+        context.isAscent = true;
         let nextStop = context.nextStop(context.currentDepth);
 
         // for performance reasons we don't want to iterate each second, instead we iterate by 3m steps where the changes happen.
@@ -180,13 +254,18 @@ export class BuhlmannAlgorithm {
         const options = new Options(1, 1, 1.6, 1.6, Salinity.salt);
         options.altitude = altitude;
         const depthConverter = new DepthConverterFactory(options).create();
-        const context = createContext(gases, segments, options, depthConverter, previousTissues);
+        const breathing = new OpenCircuitBreathing(depthConverter); // at surface always breathing air
+        const context = createContext(gases, segments, options, depthConverter, breathing, previousTissues);
         this.swim(context, restingSegment);
         // we don't have here the saturation from the dive, so we can return only the surface changes
         return toValidResult(context);
     }
 
     private tryGasSwitch(context: AlgorithmContext) {
+        if (!context.usesGasSwitching) {
+            return;
+        }
+
         const newGas: Gas = context.bestDecoGas();
 
         if (context.shouldSwitchTo(newGas)) {
@@ -213,8 +292,9 @@ export class BuhlmannAlgorithm {
             const interval = new BinaryIntervalSearch();
             // the algorithm returns lowest value, so the last second where the deco isn't enough
             // so we need to add one more second to be safe and adjust it to the required rounding
+            // of the runtime at end of the stop.
             const stopDuration = interval.search(searchContext) + Time.oneSecond;
-            const rounded = Precision.ceilDistance(stopDuration, context.decoStopDuration);
+            const rounded = context.roundStopDuration(memento.runTime, stopDuration);
             this.swimDecoStop(context, memento, rounded);
         }
     }
@@ -228,7 +308,8 @@ export class BuhlmannAlgorithm {
 
     private stayAtSafetyStop(context: AlgorithmContext): void {
         if (context.addSafetyStop) {
-            this.stayAtStop(context, Time.safetyStopDuration);
+            const rounded = context.roundStopDuration(context.runTime, Time.safetyStopDuration);
+            this.stayAtStop(context, rounded);
         }
     }
 
@@ -287,7 +368,7 @@ export class BuhlmannAlgorithm {
         this.swim(context, ascent);
     }
 
-    private validate(segments: Segments, gases: Gases): Event[] {
+    private validate(segments: Segments, gases: Gases, breathing: BreathingModel): Event[] {
         const segmentErrors = SegmentsValidator.validate(segments, gases);
         if (segmentErrors.length > 0) {
             return segmentErrors;
@@ -298,15 +379,20 @@ export class BuhlmannAlgorithm {
             return gasMessages;
         }
 
-        return [];
+        return breathing.validate();
     }
 
-    private swimPlan(context: AlgorithmContext): void {
+    /**
+     * Swims all segments of the context.
+     * @param startAscentIndex segments from this index are breathed as ascent (e.g. eCCR deco setpoint)
+     */
+    private swimPlan(context: AlgorithmContext, startAscentIndex: number): void {
         const segments = context.segments.items;
         // initial ceiling doesn't have to be 0m, because of previous tissues loading.
         context.addStatistics(segments[0].startDepth);
 
-        segments.forEach(segment => {
+        segments.forEach((segment, index) => {
+            context.isAscent = index >= startAscentIndex;
             this.swim(context, segment);
         });
     }
@@ -325,7 +411,7 @@ export class BuhlmannAlgorithm {
 
     private swimPart(context: AlgorithmContext, segment: Segment) {
         const loadSegment = this.toLoadSegment(context.depthConverter, segment);
-        context.loadTissues(loadSegment, segment.gas);
+        context.loadTissues(loadSegment, context.inspiredGas(segment));
         context.runTime += segment.duration;
         context.addStatistics(segment.averageDepth);
     }
@@ -333,14 +419,15 @@ export class BuhlmannAlgorithm {
     /**
      * Simply continue from currently planned segments, expecting diver stays in the same depth breathing the same gas.
      */
-    private swimNoDecoLimit(segments: Segments, gases: Gases, context: AlgorithmContext): number {
-        const errorMessages = this.validate(segments, gases);
+    private swimNoDecoLimit(segments: Segments, gases: Gases, breathing: BreathingModel, context: AlgorithmContext,
+        startAscentIndex: number): number {
+        const errorMessages = this.validate(segments, gases, breathing);
         if (errorMessages.length > 0) {
             return 0;
         }
 
         // possible performance optimization: don't swim the whole profile, only till we reach NDL
-        this.swimPlan(context);
+        this.swimPlan(context, startAscentIndex);
         // We may already passed the Ndl during descent or user defined profile
 
         const currentNdl = this.currentNdl(context.ceilings);
@@ -352,15 +439,72 @@ export class BuhlmannAlgorithm {
         return this.predictNoDecoLimit(segments, context);
     }
 
+    /**
+     * @param previous no decompression limit of previous second at the same level, undefined if depth or gas changed
+     */
+    private noDecoLimitAt(context: AlgorithmContext, depth: number, gas: Gas, previous?: number): number {
+        if (context.ceiling() > 0) {
+            return 0;
+        }
+
+        // zero means the ceiling was just cleared, so new prediction is needed
+        if (previous !== undefined && previous > 0) {
+            return previous - 1;
+        }
+
+        return this.predictNoDecoLimitAt(context, depth, gas);
+    }
+
+    /** Seconds till the ceiling isn't at surface, when staying at the depth. Context is restored after the prediction. */
+    private predictNoDecoLimitAt(context: AlgorithmContext, depth: number, gas: Gas): number {
+        if (depth <= 0) {
+            return Number.POSITIVE_INFINITY;
+        }
+
+        const start = context.createMemento();
+        const startTime = context.runTime;
+        const minuteHover = new Segment(depth, depth, gas, Time.oneMinute);
+        const minuteLoad = this.toLoadSegment(context.depthConverter, minuteHover);
+        const inspired = context.inspiredGas(minuteHover);
+        let beforeMinute = start;
+        let change = 1;
+
+        // fast search by minutes
+        while (context.ceiling() <= 0 && change > 0 && context.runTime - startTime < BuhlmannAlgorithm.maxPredictedNdl) {
+            beforeMinute = context.createMemento();
+            change = context.loadTissues(minuteLoad, inspired);
+            context.runTime += Time.oneMinute;
+        }
+
+        let result = Number.POSITIVE_INFINITY;
+
+        if (context.ceiling() > 0) {
+            // exact second within the last minute
+            context.restore(beforeMinute);
+            const secondLoad = this.toLoadSegment(context.depthConverter, new Segment(depth, depth, gas, Time.oneSecond));
+
+            while (context.ceiling() <= 0) {
+                context.loadTissues(secondLoad, inspired);
+                context.runTime += Time.oneSecond;
+            }
+
+            result = context.runTime - startTime;
+        }
+
+        context.restore(start);
+        return result;
+    }
+
     private predictNoDecoLimit(segments: Segments, context: AlgorithmContext): number {
         const last = segments.last();
         const depth = last.endDepth;
         const hover = new Segment(depth, depth, last.gas, Time.oneMinute);
         const hoverLoad = this.toLoadSegment(context.depthConverter, hover);
+        const gas = context.inspiredGas(hover);
         let change = 1;
 
         while (context.ceiling() <= 0 && change > 0) {
-            change = context.loadTissues(hoverLoad, last.gas);
+            change = context.loadTissues(hoverLoad, gas);
             context.runTime += Time.oneMinute;
         }
 

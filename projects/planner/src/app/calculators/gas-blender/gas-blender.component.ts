@@ -2,20 +2,23 @@ import { Component, OnInit } from '@angular/core';
 import { faFaucet, faExclamationTriangle, faSackDollar } from '@fortawesome/free-solid-svg-icons';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import {
-    Precision, StandardGases, Tank, GasMixtures
+    Precision, StandardGases, GasMixtures
 } from 'scuba-physics';
 import { RangeConstants, UnitConversion } from '../../shared/UnitConversion';
 import { GasBlenderService } from '../../shared/gas-blender.service';
+import { TankBound } from '../../shared/models';
 import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { InputControls } from '../../shared/inputcontrols';
-import { BlenderViewState, TankMix } from '../../shared/views.model';
+import { BlenderMode, BlenderViewState, TankMix } from '../../shared/views.model';
 import { KnownViews } from '../../shared/viewStates';
 import { SubViewStorage } from '../../shared/subViewStorage';
 import { BlendPricingService } from '../../shared/blend-pricing.service';
 import { CardHeaderComponent } from '../../card-header/card-header.component';
-import { NgClass, DecimalPipe } from '@angular/common';
+import { NgClass } from '@angular/common';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { OxygenDropDownComponent } from '../../controls/oxygen-dropdown/oxygen-dropdown.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 interface IGasBlenderForm {
     sourceO2: FormControl<number>;
@@ -35,7 +38,7 @@ interface IGasBlenderForm {
     selector: 'app-gas-blender',
     templateUrl: './gas-blender.component.html',
     styleUrls: ['./gas-blender.component.scss'],
-    imports: [ReactiveFormsModule, CardHeaderComponent, NgClass, FaIconComponent, OxygenDropDownComponent, DecimalPipe]
+    imports: [ReactiveFormsModule, CardHeaderComponent, NgClass, FaIconComponent, OxygenDropDownComponent, LocaleNumberPipe, TranslatePipe]
 })
 export class GasBlenderComponent implements OnInit {
     public readonly calcIcon = faFaucet;
@@ -49,7 +52,6 @@ export class GasBlenderComponent implements OnInit {
         public calc: GasBlenderService,
         public pricing: BlendPricingService,
         private validators: ValidatorGroups,
-        private inputs: InputControls,
         private viewStates: SubViewStorage,
         private fb: NonNullableFormBuilder) {
     }
@@ -60,44 +62,56 @@ export class GasBlenderComponent implements OnInit {
 
     public get sourceHeInvalid(): boolean {
         const control = this.blenderForm.controls.sourceHe;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get topMixHeInvalid(): boolean {
         const control = this.blenderForm.controls.topMixHe;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get targetHeInvalid(): boolean {
         const control = this.blenderForm.controls.targetHe;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     // we don't need working pressure for source and target,
     // since don't count with volume only percentage
     public get sourcePressureInvalid(): boolean {
         const control = this.blenderForm.controls.sourcePressure;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get targetPressureInvalid(): boolean {
         const control = this.blenderForm.controls.targetPressure;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
+    }
+
+    public get finalPressureBelowSource(): boolean {
+        return this.calc.finalPressureBelowSource;
+    }
+
+    public get resultO2(): number {
+        return Precision.round(this.calc.resultO2, 1);
+    }
+
+    public get resultHe(): number {
+        return Precision.round(this.calc.resultHe, 1);
     }
 
     public get o2UnitPriceInvalid(): boolean {
         const control = this.blenderForm.controls.o2UnitPrice;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get heUnitPriceInvalid(): boolean {
         const control = this.blenderForm.controls.heUnitPrice;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get topMixUnitPriceInvalid(): boolean {
         const control = this.blenderForm.controls.topMixUnitPrice;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public ngOnInit(): void {
@@ -144,6 +158,14 @@ export class GasBlenderComponent implements OnInit {
         this.saveState();
     }
 
+    public toBlend(): void {
+        this.applyMode(BlenderMode.blend);
+    }
+
+    public toIdentify(): void {
+        this.applyMode(BlenderMode.identify);
+    }
+
     public togglePricing(): void {
         this.showPricing = !this.showPricing;
     }
@@ -166,7 +188,7 @@ export class GasBlenderComponent implements OnInit {
     }
 
     private loadState(): void {
-        let state: BlenderViewState = this.viewStates.loadView(KnownViews.blender);
+        let state = this.viewStates.loadView<BlenderViewState>(KnownViews.blender);
 
         if (!state) {
             state = this.createDefaultState();
@@ -176,9 +198,16 @@ export class GasBlenderComponent implements OnInit {
         this.calculate();
     }
 
+    private applyMode(mode: BlenderMode): void {
+        this.calc.mode = mode;
+        this.calculate();
+        this.saveState();
+    }
+
     private applyState(state: BlenderViewState) {
-        this.loadTankState(this.calc.sourceTank.tank, state.source);
-        this.loadTankState(this.calc.targetTank.tank, state.target);
+        this.calc.mode = state.mode ?? BlenderMode.blend; // added with identify mix, does not have to be present
+        this.loadTankState(this.calc.sourceTank, state.source);
+        this.loadTankState(this.calc.targetTank, state.target);
         this.calc.topMix.o2 = state.topMix.o2;
         this.calc.topMix.he = state.topMix.he;
 
@@ -190,10 +219,11 @@ export class GasBlenderComponent implements OnInit {
     }
 
     private saveState(): void {
-        const viewState = {
+        const viewState: BlenderViewState = {
             id: KnownViews.blender,
-            source: this.toTankState(this.calc.sourceTank.tank),
-            target: this.toTankState(this.calc.targetTank.tank),
+            mode: this.calc.mode,
+            source: this.toTankState(this.calc.sourceTank),
+            target: this.toTankState(this.calc.targetTank),
             topMix: {
                 o2: this.calc.topMix.tank.o2,
                 he: this.calc.topMix.tank.he
@@ -211,6 +241,7 @@ export class GasBlenderComponent implements OnInit {
     private createDefaultState(): BlenderViewState {
         return {
             id: KnownViews.blender,
+            mode: BlenderMode.blend,
             source: {
                 o2: GasMixtures.o2InAir * 100,
                 he: 0,
@@ -233,17 +264,17 @@ export class GasBlenderComponent implements OnInit {
         };
     }
 
-    private loadTankState(tank: Tank, state: TankMix): void {
+    private loadTankState(tank: TankBound, state: TankMix): void {
         tank.o2 = state.o2;
         tank.he = state.he;
-        tank.startPressure = state.pressure;
+        tank.startPressureBars = state.pressure;
     }
 
-    private toTankState(tank: Tank): TankMix {
+    private toTankState(tank: TankBound): TankMix {
         return {
             o2: tank.o2,
             he: tank.he,
-            pressure: tank.startPressure
+            pressure: tank.tank.startPressure
         };
     }
 

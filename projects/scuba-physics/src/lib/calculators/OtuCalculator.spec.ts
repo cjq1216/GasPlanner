@@ -3,61 +3,13 @@ import { OtuCalculator } from './OtuCalculator';
 import { Segment } from '../depths/Segments';
 import { Time } from '../physics/Time';
 import { StandardGases } from '../gases/StandardGases';
-
-/**
- *  fresh water, sea level altitude, 1032 bar surface, 1000 density
- *  values obtained from SubSurface for comparison
- */
-export class ToxicityProfiles {
-    /* cns 25 %, otu 64, this is high ppO2 test */
-    public static ean32At36m: Segment[] = [
-        new Segment(0, 36, StandardGases.ean32, Time.oneMinute * 3),
-        new Segment(36, 36, StandardGases.ean32, Time.oneMinute * 22),
-        new Segment(36, 0, StandardGases.ean32, Time.oneMinute * 30)
-    ];
-
-    /* cns 127 %, otu 115 */
-    public static oxygenAt6m: Segment[] = [
-        new Segment(0, 6, StandardGases.oxygen, Time.oneMinute * 1),
-        new Segment(6, 6, StandardGases.oxygen, Time.oneMinute * 58),
-        new Segment(6, 0, StandardGases.oxygen, Time.oneMinute * 1)
-    ];
-
-
-    /* cns 7 %, otu 21 */
-    public static airAt40m: Segment[] = [
-        new Segment(0, 40, StandardGases.air, Time.oneMinute * 3),
-        new Segment(40, 40, StandardGases.air, Time.oneMinute * 17),
-        new Segment(40, 15, StandardGases.air, Time.oneMinute * 3),
-        new Segment(15, 15, StandardGases.air, Time.oneMinute * 1),
-        new Segment(15, 12, StandardGases.air, Time.oneMinute * 1),
-        new Segment(12, 12, StandardGases.air, Time.oneMinute * 1),
-        new Segment(12, 9, StandardGases.air, Time.oneMinute * 1),
-        new Segment(9, 9, StandardGases.air, Time.oneMinute * 5),
-        new Segment(9, 6, StandardGases.air, Time.oneMinute * 1),
-        new Segment(6, 6, StandardGases.air, Time.oneMinute * 23),
-        new Segment(6, 0, StandardGases.air, Time.oneMinute * 2),
-    ];
-
-    /* cns 41 %, otu 62 */
-    public static trimixAt50m: Segment[] = [
-        new Segment(0, 50, StandardGases.trimix1845, Time.oneMinute * 3),
-        new Segment(50, 50, StandardGases.trimix1845, Time.oneMinute * 17),
-        new Segment(50, 24, StandardGases.trimix1845, Time.oneMinute * 3),
-        new Segment(24, 24, StandardGases.trimix1845, Time.oneMinute * 1),
-        new Segment(24, 21, StandardGases.trimix1845, Time.oneMinute * 1),
-        new Segment(21, 21, StandardGases.ean50, Time.oneMinute * 3),
-        new Segment(21, 9, StandardGases.ean50, Time.oneMinute * 4),
-        new Segment(9, 9, StandardGases.ean50, Time.oneMinute * 2),
-        new Segment(9, 6, StandardGases.ean50, Time.oneMinute * 1),
-
-        new Segment(6, 6, StandardGases.oxygen, Time.oneMinute * 12),
-        new Segment(6, 0, StandardGases.oxygen, Time.oneMinute * 2),
-    ];
-}
+import { OpenCircuitBreathing } from '../ccr/BreathingModel';
+import { ToxicityProfiles } from './OtuCalculator.testing';
 
 describe('OtuCalculatorService', () => {
-    const otuCalculator = new OtuCalculator(DepthConverter.simple());
+    const depthConverter = DepthConverter.simple();
+    const openCircuit = new OpenCircuitBreathing(depthConverter);
+    const otuCalculator = new OtuCalculator(depthConverter, openCircuit);
 
     describe('Segments', () => {
         it('0 OTU for empty segments', () => {
@@ -79,7 +31,8 @@ describe('OtuCalculatorService', () => {
         });
 
         it('Applies depth converter', () => {
-            const calculator = new OtuCalculator(DepthConverter.forSaltWater());
+            const saltWater = DepthConverter.forSaltWater();
+            const calculator = new OtuCalculator(saltWater, new OpenCircuitBreathing(saltWater));
             const otu = calculator.calculateForProfile(profile);
             expect(otu).toBeCloseTo(65.9177262, 7);
         });
@@ -145,7 +98,8 @@ describe('OtuCalculatorService', () => {
     });
 
     describe('Complex profiles', () => {
-        const calculator = new OtuCalculator(DepthConverter.forFreshWater());
+        const freshWater = DepthConverter.forFreshWater();
+        const calculator = new OtuCalculator(freshWater, new OpenCircuitBreathing(freshWater));
 
         it('Ean32 at 36 m - 64 OTU', () => {
             const otu = calculator.calculateForProfile(ToxicityProfiles.ean32At36m);
@@ -165,6 +119,24 @@ describe('OtuCalculatorService', () => {
         it('Trimix 18/45 at 50 m - 62 OTU', () => {
             const otu = calculator.calculateForProfile(ToxicityProfiles.trimixAt50m);
             expect(otu).toBeCloseTo(62.4140139, 7);
+        });
+    });
+
+    describe('Breathing model', () => {
+        // EAN32: ppO2 1.28 at 30 m, 0.32 at surface
+        const ean32Profile = [
+            new Segment(30, 30, StandardGases.ean32, Time.oneMinute * 20),
+            new Segment(30, 0, StandardGases.ean32, Time.oneMinute * 10)
+        ];
+
+        it('uses breathed ppO2', () => {
+            const expected = otuCalculator.calculateByPpO2(Time.oneMinute * 20, 1.28, 1.28) +
+                otuCalculator.calculateByPpO2(Time.oneMinute * 10, 1.28, 0.32);
+            expect(otuCalculator.calculateForProfile(ean32Profile, 1)).toBeCloseTo(expected, 6);
+        });
+
+        it('by ppO2 equals by fO2 for open circuit', () => {
+            expect(otuCalculator.calculateByPpO2(600, 1.28, 0.64)).toBeCloseTo(otuCalculator.calculate(600, 0.32, 30, 10), 6);
         });
     });
 });

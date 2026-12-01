@@ -4,6 +4,7 @@ import { GasOptions } from '../gases/Gases';
 import { Salinity } from '../physics/pressure-converter';
 import { SpeedOptions } from '../depths/speeds';
 import { GasMixtures } from '../gases/GasMixtures';
+import { RebreatherOptions } from '../ccr/RebreatherOptions';
 
 export enum SafetyStop {
     never = 1,
@@ -33,7 +34,7 @@ export class OptionDefaults {
     public static readonly ascentSpeed50perc = 9;
     public static readonly descentSpeed = 18;
 
-    public static readonly gfLow = 0.4;
+    public static readonly gfLow = 0.5;
     public static readonly gfHigh = 0.85;
     public static readonly maxPpO2 = 1.4;
     public static readonly maxDecoPpO2 = 1.6;
@@ -146,15 +147,11 @@ export class Options implements GasOptions, DepthOptions, DepthLevelOptions, Spe
     public problemSolvingDuration = OptionDefaults.problemSolvingDuration;
 
     private readonly _airBreaks = new AirBreakOptions();
+    private readonly _rebreather = new RebreatherOptions();
 
     constructor(
-        // Gradient factors in Shearwater
-        // Low (45/95)
-        // Med (40/85)
-        // High (35/75)
-
         /**
-         * Low gradient factor  in range 0-1 (e.g 0-100%), default 0.4
+         * Low gradient factor in range 0-1 (e.g. 0-100%), default 0.5
          */
         public gfLow: number = OptionDefaults.gfLow,
 
@@ -174,7 +171,7 @@ export class Options implements GasOptions, DepthOptions, DepthLevelOptions, Spe
         public maxDecoPpO2: number = OptionDefaults.maxDecoPpO2,
 
         /**
-         * Water type used to distinguish depth converter based on density, default salt.
+         * Water type used to distinguish depth converter based on density, default fresh.
          */
         public salinity: Salinity = OptionDefaults.saltWater
     ) {
@@ -187,6 +184,10 @@ export class Options implements GasOptions, DepthOptions, DepthLevelOptions, Spe
 
     public get airBreaks(): AirBreakOptions {
         return this._airBreaks;
+    }
+
+    public get rebreather(): RebreatherOptions {
+        return this._rebreather;
     }
 
     public loadFrom(other: Options): void {
@@ -219,5 +220,6 @@ export class Options implements GasOptions, DepthOptions, DepthLevelOptions, Spe
         this.descentSpeed = other.descentSpeed || this.descentSpeed;
 
         this.airBreaks.loadFrom(other.airBreaks);
+        this.rebreather.loadFrom(other.rebreather);
     }
 }

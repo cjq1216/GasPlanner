@@ -22,20 +22,24 @@ import { MdbTabsModule } from 'mdb-angular-ui-kit/tabs';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { MdbDropdownModule } from 'mdb-angular-ui-kit/dropdown';
 import { DiverComponent } from '../diver/diver.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-diveoptions',
     templateUrl: './diveoptions.component.html',
     styleUrls: ['./diveoptions.component.scss'],
-    imports: [ReactiveFormsModule, CardHeaderComponent, SalinityComponent, AltitudeComponent, GradientsComponent, MdbTabsModule, MdbFormsModule, MdbDropdownModule, DiverComponent]
+    imports: [
+        ReactiveFormsModule, CardHeaderComponent, SalinityComponent, AltitudeComponent, GradientsComponent,
+        MdbTabsModule, MdbFormsModule, MdbDropdownModule, DiverComponent, TranslatePipe
+    ]
 })
 export class DiveOptionsComponent extends Streamed implements OnInit {
     @Input() public formValid = true;
     @Input() public rootForm!: FormGroup;
 
-    public readonly allUsableName = 'All usable';
-    public readonly halfUsableName = 'Half usable';
-    public readonly thirdUsableName = 'Thirds usable';
+    public readonly allUsableName = 'diveOptions.allUsable';
+    public readonly halfUsableName = 'diveOptions.halfUsable';
+    public readonly thirdUsableName = 'diveOptions.thirdUsable';
     public strategy = this.allUsableName;
     public icon = faCog;
     public optionsForm!: FormGroup<{
@@ -60,7 +64,6 @@ export class DiveOptionsComponent extends Streamed implements OnInit {
 
     constructor(public units: UnitConversion,
         private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
         private validators: ValidatorGroups,
         private viewSwitch: ViewSwitchService,
         private schedules: DiveSchedules,
@@ -80,52 +83,52 @@ export class DiveOptionsComponent extends Streamed implements OnInit {
 
     public get narcoticDepthInvalid(): boolean {
         const narcoticDepth = this.optionsForm.controls.maxEND;
-        return this.inputs.controlInValid(narcoticDepth);
+        return InputControls.isControlInvalid(narcoticDepth);
     }
 
     public get problemInvalid(): boolean {
         const problem = this.optionsForm.controls.problem;
-        return this.inputs.controlInValid(problem);
+        return InputControls.isControlInvalid(problem);
     }
 
     public get switchDurationInvalid(): boolean {
         const gasSwitch = this.optionsForm.controls.gasSwitch;
-        return this.inputs.controlInValid(gasSwitch);
+        return InputControls.isControlInvalid(gasSwitch);
     }
 
     public get lastStopInvalid(): boolean {
         const lastStopDepth = this.optionsForm.controls.lastStopDepth;
-        return this.inputs.controlInValid(lastStopDepth);
+        return InputControls.isControlInvalid(lastStopDepth);
     }
 
     public get descSpeedInvalid(): boolean {
         const descentSpeed = this.optionsForm.controls.descentSpeed;
-        return this.inputs.controlInValid(descentSpeed);
+        return InputControls.isControlInvalid(descentSpeed);
     }
 
     public get ascSpeedInvalid(): boolean {
         const ascentSpeed6m = this.optionsForm.controls.ascentSpeed6m;
-        return this.inputs.controlInValid(ascentSpeed6m);
+        return InputControls.isControlInvalid(ascentSpeed6m);
     }
 
     public get ascentSpeed50percTo6mInvalid(): boolean {
         const ascentSpeed50percTo6m = this.optionsForm.controls.ascentSpeed50percTo6m;
-        return this.inputs.controlInValid(ascentSpeed50percTo6m);
+        return InputControls.isControlInvalid(ascentSpeed50percTo6m);
     }
 
     public get ascentSpeed50percInvalid(): boolean {
         const ascentSpeed50perc = this.optionsForm.controls.ascentSpeed50perc;
-        return this.inputs.controlInValid(ascentSpeed50perc);
+        return InputControls.isControlInvalid(ascentSpeed50perc);
     }
 
     public get maxOxygenDurationInvalid(): boolean {
         const maxOxygenDuration = this.optionsForm.controls.maxOxygenDuration;
-        return this.inputs.controlInValid(maxOxygenDuration);
+        return InputControls.isControlInvalid(maxOxygenDuration);
     }
 
     public get backGasDurationInvalid(): boolean {
         const backGasDuration= this.optionsForm.controls.backGasDuration;
-        return this.inputs.controlInValid(backGasDuration);
+        return InputControls.isControlInvalid(backGasDuration);
     }
 
     public get options(): OptionsService {
@@ -136,16 +139,16 @@ export class DiveOptionsComponent extends Streamed implements OnInit {
         return this.options.airBreaks;
     }
 
+    public get decoStopDistanceInvalid(): boolean {
+        const control = this.optionsForm.controls.decoStopDistance;
+        return InputControls.isControlInvalid(control);
+    }
+
     private get rmv(): number {
         const roundTo = this.units.ranges.rmvRounding;
         const rmvMetric = this.options.diverOptions.rmv;
         const rmv = this.units.fromLiter(rmvMetric);
         return Precision.round(rmv, roundTo);
-    }
-
-    public get decoStopDistanceInvalid(): boolean {
-    const control = this.optionsForm.controls.decoStopDistance;
-    return this.inputs.controlInValid(control);
     }
 
     public set isComplex(newValue: boolean) {
@@ -155,11 +158,8 @@ export class DiveOptionsComponent extends Streamed implements OnInit {
 
         // we don't need to propagate the calculation, because it is triggered by depths
         this.viewSwitch.isComplex = newValue;
-
-        if(newValue) {
-            // no data changed, we don't need to trigger calculation
-            this.preferences.save();
-        }
+        // switch to simple view also resets all dives (e.g. to open circuit), so it needs to be saved too
+        this.preferences.save();
     }
 
     public ngOnInit(): void {
@@ -199,11 +199,11 @@ export class DiveOptionsComponent extends Streamed implements OnInit {
 
     // public reset(): void {
     //     switch (this.plan.strategy) {
-    //         case Strategies.HALF: {
+    //         case Strategies.half: {
     //             this.halfUsable();
     //             break;
     //         }
-    //         case Strategies.THIRD: {
+    //         case Strategies.third: {
     //             this.thirdUsable();
     //             break;
     //         }
@@ -220,18 +220,18 @@ export class DiveOptionsComponent extends Streamed implements OnInit {
     // }
 
     public setAllUsable(): void {
-        // this.plan.strategy = Strategies.ALL;
+        // this.plan.strategy = Strategies.all;
         this.strategy = this.allUsableName;
     }
 
     // public halfUsable(): void {
-    //     this.plan.strategy = Strategies.HALF;
+    //     this.plan.strategy = Strategies.half;
     //     this.strategy = this.halfUsableName;
     //     this.applyOptions();
     // }
 
     // public thirdUsable(): void {
-    //     this.plan.strategy = Strategies.THIRD;
+    //     this.plan.strategy = Strategies.third;
     //     this.strategy = this.thirdUsableName;
     //     this.applyOptions();
     // }
@@ -318,8 +318,8 @@ export class DiveOptionsComponent extends Streamed implements OnInit {
         this.options.ascentSpeed50perc = Number(values.ascentSpeed50perc);
         this.options.decoStopDistance = Number(values.decoStopDistance);
 
-        this.airBreaks.oxygenDuration = Number(values.maxOxygenDuration);
-        this.airBreaks.bottomGasDuration = Number(values.backGasDuration);
+        this.options.airBreakOxygenDuration = Number(values.maxOxygenDuration);
+        this.options.airBreakBottomGasDuration = Number(values.backGasDuration);
 
         this.fireChanged();
     }

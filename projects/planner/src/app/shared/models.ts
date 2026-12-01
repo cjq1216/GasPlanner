@@ -4,6 +4,7 @@ import {
     Diver, GasDensity, Consumption,
     Event, EventType, GasNames
 } from 'scuba-physics';
+import { signal } from '@angular/core';
 import { UnitConversion } from './UnitConversion';
 
 /**
@@ -13,9 +14,9 @@ import { UnitConversion } from './UnitConversion';
  * THIRD = 3 - 使用三分之一气瓶
  */
 export enum Strategies {
-    ALL = 1,
-    HALF = 2,
-    THIRD = 3
+    all = 1,
+    half = 2,
+    third = 3
 }
 
 /**
@@ -78,6 +79,7 @@ export class Level {
     }
 
     /** 设置潜水段时长（分钟）*/
+    /** in minutes */
     public set duration(newValue: number) {
         this.segment.duration = Time.toSeconds(newValue);
     }
@@ -94,7 +96,7 @@ export class Level {
      * 设置关联的气瓶绑定，同时更新潜水段的气瓶引用
      */
     public set tank(newValue: TankBound) {
-        this.segment.tank = newValue.tank;
+        this.segment.tank = newValue.algorithmTank;
         this.tankBound = newValue;
     }
 }
@@ -102,6 +104,9 @@ export class Level {
 /**
  * 应用设置类 - 不添加到URL，用于应用级别的配置
  * 包含气体密度、储备气量、各种检查选项等设置
+ */
+/**
+ * Not added to the Url, since it is not needed for sharing.
  */
 export class AppSettings {
     public maxGasDensity = GasDensity.recommendedMaximum;
@@ -118,7 +123,10 @@ export class AppSettings {
  * 提供统一的getter/setter接口访问潜水员相关参数
  */
 export class DiverOptions {
-    constructor(private options: Options = new Options(), private diver: Diver = new Diver()) { }
+    constructor(
+        private options: Options = new Options(),
+        private diver: Diver = new Diver(),
+        private onChanged: () => void = () => {}) { }
 
     /**
      * 获取最大氧分压上限
@@ -153,6 +161,7 @@ export class DiverOptions {
      */
     public set maxPpO2(newValue: number) {
         this.options.maxPpO2 = newValue;
+        this.onChanged();
     }
 
     /**
@@ -160,6 +169,7 @@ export class DiverOptions {
      */
     public set maxDecoPpO2(newValue: number) {
         this.options.maxDecoPpO2 = newValue;
+        this.onChanged();
     }
 
     /**
@@ -167,6 +177,7 @@ export class DiverOptions {
      */
     public set rmv(newValue: number) {
         this.diver.rmv = newValue;
+        this.onChanged();
     }
 
     /**
@@ -174,6 +185,7 @@ export class DiverOptions {
      */
     public set stressRmv(newValue: number) {
         this.diver.stressRmv = newValue;
+        this.onChanged();
     }
 
     /**
@@ -202,8 +214,10 @@ export class DiverOptions {
  */
 export interface IGasContent {
     /** 氧气含量（百分比）*/
+    /** In percents */
     o2: number;
     /** 氦气含量（百分比）*/
+    /** In percents */
     he: number;
     /**
      * 根据标准气体名称设置气体成分
@@ -217,10 +231,13 @@ export interface IGasContent {
  */
 export interface ITankSize {
     /** 气瓶容量（相应体积单位）*/
+    /** In respective volume units */
     size: number;
     /** 工作压力（相应压力单位）*/
+    /** In respective pressure units */
     workingPressure: number;
     /** 起始压力（相应压力单位）*/
+    /** In respective pressure units */
     startPressure: number;
     /**
      * 根据气瓶模板设置气瓶尺寸
@@ -236,11 +253,32 @@ export interface ITankSize {
  */
 export class TankBound implements IGasContent, ITankSize {
     private _workingPressureBars: number;
+    // The tank is edited in place by other components than the ones showing it and consumption comes from web worker.
+    // Each setter increases it and each getter reads it to track the change.
+    private readonly _version = signal(0);
 
-    constructor(public tank: Tank, private units: UnitConversion) {
+    private readonly _tank: Tank;
+
+    constructor(tank: Tank, private units: UnitConversion) {
+        this._tank = tank;
         const defaultTanks = this.units.defaults.tanks;
         const newWorkPressure = defaultTanks.primary.workingPressure;
         this._workingPressureBars = this.units.toBar(newWorkPressure);
+    }
+
+    /** The tank with tracked changes, use it to calculate values shown in the view. Change the tank only by setters of this class. */
+    public get tank(): Readonly<Tank> {
+        this._version();
+        return this._tank;
+    }
+
+    /**
+     * The tracked tank for scuba-physics APIs requiring the Tank type (its private members make Readonly<Tank> unassignable).
+     * Pass it only for reading, change the tank only by setters of this class.
+     */
+    public get algorithmTank(): Tank {
+        this._version();
+        return this._tank;
     }
 
     /**
@@ -269,13 +307,14 @@ export class TankBound implements IGasContent, ITankSize {
      * 获取工作压力（转换为UI显示单位）
      */
     public get workingPressure(): number {
-        return this.units.fromBar(this._workingPressureBars);
+        return this.units.fromBar(this.workingPressureBars);
     }
 
     /**
      * 获取工作压力（巴为单位，用于内部计算）
      */
     public get workingPressureBars(): number {
+        this._version();
         return this._workingPressureBars;
     }
 
@@ -301,36 +340,87 @@ export class TankBound implements IGasContent, ITankSize {
         return this.tank.n2;
     }
 
+    public get name(): string {
+        return this.tank.name;
+    }
+
+    /** In respective pressure units */
+    public get consumed(): number {
+        return this.units.fromBar(this.tank.consumed);
+    }
+
+    /** In respective pressure units */
+    public get reserve(): number {
+        return this.units.fromBar(this.tank.reserve);
+    }
+
+    /** In respective pressure units */
+    public get endPressure(): number {
+        return this.units.fromBar(this.tank.endPressure);
+    }
+
+    public get percentsReserve(): number {
+        return this.tank.percentsReserve;
+    }
+
+    public get percentsRemaining(): number {
+        return this.tank.percentsRemaining;
+    }
+
+    public get hasReserve(): boolean {
+        return this.tank.hasReserve;
+    }
+
     /**
      * 获取气瓶标签文本，格式为 "ID. 气名/容量/压力"
      * 例如："1. Air/12.0/200.0"
      */
     public get label(): string {
         const volume = Precision.round(this.size, 1);
-        let startPressure = this.units.fromBar(this.tank.startPressure);
-        startPressure = Precision.round(startPressure, 1);
-        return `${this.tank.id}. ${this.tank.name}/${volume}/${startPressure}`;
+        const startPressure = Precision.round(this.startPressure, 1);
+        return `${this.id}. ${this.name}/${volume}/${startPressure}`;
     }
 
     /**
      * 设置气瓶唯一标识符
      */
     public set id(newValue: number) {
-        this.tank.id = newValue;
+        this._tank.id = newValue;
+        this.changed();
     }
 
     /**
      * 设置气瓶容量（自动转换为内部单位）
      */
+    /** Rounded to one decimal place in respective volume units */
     public set size(newValue: number) {
-        this.tank.size = this.units.toTankLiters(newValue, this._workingPressureBars);
+        this.assignSize(Precision.round(newValue, 1));
     }
 
     /**
      * 设置起始压力（自动转换为内部巴单位）
      */
     public set startPressure(newValue: number) {
-        this.tank.startPressure = this.units.toBar(newValue);
+        this._tank.startPressure = this.units.toBar(newValue);
+        this.changed();
+    }
+
+    /** Size in liters regardless of the units, for restoring metric state */
+    public set sizeLiters(newValue: number) {
+        this._tank.size = newValue;
+        this.changed();
+    }
+
+    /** Start pressure in bars regardless of the units */
+    public set startPressureBars(newValue: number) {
+        this._tank.startPressure = newValue;
+        this.changed();
+    }
+
+    /** Consumed in bars regardless of the units */
+    public set consumedBars(newValue: number) {
+        this._tank.consumed = newValue;
+        this.changed();
     }
 
     /**
@@ -344,7 +434,7 @@ export class TankBound implements IGasContent, ITankSize {
 
         const sizeBackup = this.size;
         this._workingPressureBars = this.units.toBar(newValue);
-        this.size = sizeBackup;
+        this.assignSize(sizeBackup);
     }
 
     /**
@@ -352,26 +442,33 @@ export class TankBound implements IGasContent, ITankSize {
      * 不进行单位转换，仅用于序列化或单位切换
      * 注意：UI单位会丢失
      */
+    /**
+     * Does not preserve size in UI units.
+     * Use only for serialization or switching between units.
+     **/
     public set workingPressureBars(newValue: number) {
         if (Number.isNaN(newValue)) {
             return;
         }
 
         this._workingPressureBars = newValue;
+        this.changed();
     }
 
     /**
      * 设置氧气含量（百分比）
      */
     public set o2(newValue: number) {
-        this.tank.o2 = newValue;
+        this._tank.o2 = newValue;
+        this.changed();
     }
 
     /**
      * 设置氦气含量（百分比）
      */
     public set he(newValue: number) {
-        this.tank.he = newValue;
+        this._tank.he = newValue;
+        this.changed();
     }
 
     /**
@@ -389,7 +486,30 @@ export class TankBound implements IGasContent, ITankSize {
      * @param gasName 标准气体名称（如 "Air", "EAN32", "Trimix 21/35" 等）
      */
     public assignStandardGas(gasName: string): void {
-        this.tank.assignStandardGas(gasName);
+        this._tank.assignStandardGas(gasName);
+        this.changed();
+    }
+
+    /** Use instead of the o2 and he setters when both change, see Tank.assignGas */
+    public assignGas(o2: number, he: number): void {
+        this._tank.assignGas(o2, he);
+        this.changed();
+    }
+
+    /** Values in liters, as calculated by the consumption worker */
+    public assignConsumption(consumedVolume: number, reserveVolume: number): void {
+        this._tank.consumedVolume = consumedVolume;
+        this._tank.reserveVolume = reserveVolume;
+        this.changed();
+    }
+
+    private assignSize(newValue: number): void {
+        this._tank.size = this.units.toTankLiters(newValue, this._workingPressureBars);
+        this.changed();
+    }
+
+    private changed(): void {
+        this._version.update(v => v + 1);
     }
 }
 
@@ -400,9 +520,9 @@ export class TankBound implements IGasContent, ITankSize {
  * Error = 2 - 错误级别
  */
 export enum EventSeverity {
-    None = 0,
-    Warning = 1,
-    Error = 2
+    none = 0,
+    warning = 1,
+    error = 2
 }
 
 /**
@@ -497,18 +617,41 @@ export class BoundEvent {
         return this.event.type === EventType.missingAirBreak;
     }
 
+    public get isPpO2OutOfRange(): boolean {
+        return this.event.type === EventType.ppO2OutOfRange;
+    }
+
     /**
      * 获取事件时间戳
      */
     public get timeStamp(): number {
         return this.event.timeStamp;
     }
-
     /**
      * 获取事件发生深度（转换为主单位）
      */
     public get depth(): number {
         return this.units.fromMeters(this.event.depth);
+    }
+
+    /**
+     * Percentage points of nitrogen, by which the gas switch exceeds
+     * the isobaric counter diffusion limit (1/5 rule). 0 for other events.
+     */
+    public get n2OverLimit(): number {
+        const fraction = this.event.value ?? 0;
+        return Precision.round(fraction * 100, 1);
+    }
+
+    /** Rebreather loop ppO2 in bars rounded to two decimals, 0 for other events */
+    public get ppO2(): number {
+        return Precision.round(this.event.value ?? 0, 2);
+    }
+
+    /** Name of the gas associated with the event, empty if the event has no gas */
+    public get gasName(): string {
+        const gas = this.event.gas;
+        return gas ? GasNames.nameFor(gas.fO2, gas.fHe) : '';
     }
 
     /**
@@ -535,9 +678,10 @@ export class BoundEvent {
             case EventType.error:
             case EventType.brokenCeiling:
             case EventType.lowPpO2:
-                return EventSeverity.Error;
-
             case EventType.highPpO2:
+            case EventType.ppO2OutOfRange:
+                return EventSeverity.error;
+
             case EventType.highAscentSpeed:
             case EventType.highDescentSpeed:
             case EventType.maxEndExceeded:
@@ -546,9 +690,9 @@ export class BoundEvent {
             case EventType.minDepth:
             case EventType.maxDepth:
             case EventType.missingAirBreak:
-                return EventSeverity.Warning;
+                return EventSeverity.warning;
             default:
-                return EventSeverity.None;
+                return EventSeverity.none;
         }
     }
 
@@ -556,14 +700,14 @@ export class BoundEvent {
      * 判断是否为警告级别事件
      */
     public get isWarning(): boolean {
-        return this.severity === EventSeverity.Warning;
+        return this.severity === EventSeverity.warning;
     }
 
     /**
      * 判断是否为错误级别事件
      */
     public get isError(): boolean {
-        return this.severity === EventSeverity.Error;
+        return this.severity === EventSeverity.error;
     }
 
     /**
@@ -572,19 +716,12 @@ export class BoundEvent {
      */
     public get chartEventText(): string {
         switch (this.event.type) {
-            case EventType.gasSwitch: {
-                const gas = this.event.gas;
-                if (gas) {
-                    const gasName = GasNames.nameFor(gas.fO2, gas.fHe);
-                    return gasName;
-                }
-
-                return '';
-            }
+            case EventType.gasSwitch:
+                return this.gasName;
             case EventType.noDecoEnd:
-                return 'Deco';
+                return 'events.deco';
             case EventType.safetyStop:
-                return 'Safety stop';
+                return 'events.safetyStop';
             default: return '';
         }
     }

@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
-import { Location, DecimalPipe } from '@angular/common';
+import { Location } from '@angular/common';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 import { faWeightHanging } from '@fortawesome/free-solid-svg-icons';
 import { NonNullableFormBuilder, FormGroup, FormControl, AbstractControl, ReactiveFormsModule } from '@angular/forms';
 import {
@@ -12,10 +13,11 @@ import { KnownViews } from '../../shared/viewStates';
 import { WeightViewState } from '../../shared/views.model';
 import { SubViewStorage } from '../../shared/subViewStorage';
 import { TankBound } from '../../shared/models';
-import { ApplicationSettingsService } from "../../shared/ApplicationSettings";
+import { ApplicationSettingsService } from '../../shared/ApplicationSettings';
 import { CardHeaderComponent } from '../../card-header/card-header.component';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { TankSizeComponent } from '../../controls/tank.size/tank.size.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 interface WeightForm {
     workPressure?: FormControl<number>;
@@ -26,7 +28,7 @@ interface WeightForm {
     selector: 'app-weight-calc',
     templateUrl: './weight.component.html',
     styleUrls: ['./weight.component.scss'],
-    imports: [CardHeaderComponent, ReactiveFormsModule, MdbFormsModule, TankSizeComponent, DecimalPipe]
+    imports: [CardHeaderComponent, ReactiveFormsModule, MdbFormsModule, TankSizeComponent, LocaleNumberPipe, TranslatePipe]
 })
 export class WeightCalcComponent implements OnInit {
     public calcIcon = faWeightHanging;
@@ -36,7 +38,6 @@ export class WeightCalcComponent implements OnInit {
     constructor(
         private fb: NonNullableFormBuilder,
         private validators: ValidatorGroups,
-        private inputs: InputControls,
         public units: UnitConversion,
         public location: Location,
         private viewStates: SubViewStorage,
@@ -52,21 +53,21 @@ export class WeightCalcComponent implements OnInit {
 
     public get consumedInvalid(): boolean {
         const depthControl = this.weightForm.controls.consumed;
-        return this.inputs.controlInValid(depthControl);
+        return InputControls.isControlInvalid(depthControl);
     }
 
     public get workPressureInvalid(): boolean {
         const pressureControl = this.weightForm.controls.workPressure;
-        return this.inputs.controlInValid(pressureControl);
+        return InputControls.isControlInvalid(pressureControl);
     }
 
     public get tankSizeInvalid(): boolean {
         const tankSize = this.weightForm.get('tankSize') as AbstractControl;
-        return this.inputs.controlInValid(tankSize);
+        return InputControls.isControlInvalid(tankSize);
     }
 
     public get weight(): number {
-        let result = AirWeight.tankVolumeWeight(this.tank.tank);
+        let result = AirWeight.tankVolumeWeight(this.tank.algorithmTank);
         result = this.units.fromKilogram(result);
         return Precision.round(result, 1);
     }
@@ -107,25 +108,29 @@ export class WeightCalcComponent implements OnInit {
 
         const values = this.weightForm.value;
         const consumed = Number(values.consumed);
-        const t = this.tank.tank;
-        const reserve = this.setttings.appSettings.primaryTankReserve;
-        t.startPressure = reserve + consumed;
-        t.consumed = this.units.toBar(consumed);
+        this.assignConsumed(this.units.toBar(consumed));
         this.setWorkingPressure(Number(values.workPressure));
         this.saveState();
     }
 
+    /** Consumed gas is the pressure drop from start pressure, so the start pressure needs to be set first */
+    private assignConsumed(consumedBars: number): void {
+        const reserve = this.setttings.appSettings.primaryTankReserve;
+        this.tank.startPressureBars = reserve + consumedBars;
+        this.tank.consumedBars = consumedBars;
+    }
+
     private loadState(): void {
-        let state: WeightViewState = this.viewStates.loadView(KnownViews.weight);
+        let state = this.viewStates.loadView<WeightViewState>(KnownViews.weight);
 
         if (!state) {
             state = this.createState();
         }
 
-        this.tank.tank.size = state.tankSize;
+        this.tank.sizeLiters = state.tankSize;
         const workPressure = this.units.fromBar(state.workPressure);
         this.setWorkingPressure(workPressure);
-        this.tank.tank.consumed = state.consumed;
+        this.assignConsumed(state.consumed);
     }
 
     private saveState(): void {

@@ -1,8 +1,9 @@
 import { TestBed, inject } from '@angular/core/testing';
 import { PreferencesStore } from './preferencesStore';
 import { PlannerService } from './planner.service';
-import { Options, Tank, Salinity, SafetyStop, AirBreakOptions } from 'scuba-physics';
-import { OptionExtensions } from './Options.spec';
+import { Options, Tank, Salinity, SafetyStop, AirBreakOptions, CircuitType, RebreatherDefaults } from 'scuba-physics';
+import { AppPreferences } from './serialization.model';
+import { OptionExtensions } from './Options.testing';
 import { WorkersFactoryCommon } from './serial.workers.factory';
 import { OptionsService } from './options.service';
 import { TanksService } from './tanks.service';
@@ -17,15 +18,17 @@ import { SubViewStorage } from './subViewStorage';
 import { ReloadDispatcher } from './reloadDispatcher';
 import { DiveSchedules } from './dive.schedules';
 import { ApplicationSettingsService } from './ApplicationSettings';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
 import { MdbModalService } from 'mdb-angular-ui-kit/modal';
+import { LanguageService } from './language.service';
+import { provideTestTranslate } from '../../testing/translate-testing.helpers';
 
 describe('PreferencesStore', () => {
     beforeEach(() => {
         TestBed.configureTestingModule({
             providers: [
-                provideHttpClient(),
+                provideHttpClient(withXhr()),
                 provideHttpClientTesting(),
                 WorkersFactoryCommon,
                 PreferencesStore, PlannerService,
@@ -34,7 +37,7 @@ describe('PreferencesStore', () => {
                 SettingsNormalizationService,
                 WayPointsService, DiveSchedules,
                 ReloadDispatcher, ApplicationSettingsService,
-                MdbModalService
+                MdbModalService, LanguageService, provideTestTranslate()
             ]
         });
 
@@ -136,12 +139,12 @@ describe('PreferencesStore', () => {
                 planner.calculate(1); // not called automatically
                 const expected1 = new Tank(15, 150, 21);
                 expected1.id = 1;
-                expected1.consumed = 107;
-                expected1.reserveVolume = 665.8107445570627; // precise value to simplify the assertion
+                expected1.consumedVolume = 1601.2190984999997; // precise liters from the consumption worker
+                expected1.reserveVolume = 664.3824705;
                 const expected2 = new Tank(11.1, 200, 50);
                 expected2.id = 2;
-                expected2.consumed = 22;
-                expected2.reserveVolume = 393.6696946571216;
+                expected2.consumedVolume = 238.7782215;
+                expected2.reserveVolume = 388.8923955;
                 // JSON serialization prevents order of items in an array
                 const expected: Tank[] = [expected1, expected2];
                 expect(tanksService.tankData).toEqual(expected);
@@ -172,7 +175,7 @@ describe('PreferencesStore', () => {
 
         it('Simple profile is loaded after save and trims tank', inject([PlannerService],
             (planner: PlannerService) => {
-                const optionsResetToSimple = spyOn(options, 'resetToSimple').and.callThrough();
+                const optionsResetToSimple = vi.spyOn(options, 'resetToSimple');
 
                 // invalid operations for simple profile simulate wrong data
                 tanksService.addTank();
@@ -205,6 +208,17 @@ describe('PreferencesStore', () => {
                 expect(options.diverOptions.rmv).toBeCloseTo(29.998867, 6);
                 expect(tanksService.tanks[0].workingPressureBars).toBeCloseTo(237.317546, 6);
                 expect(units.imperialUnits).toBeTruthy();
+            }));
+
+        it('Language is loaded after save', inject([LanguageService],
+            (language: LanguageService) => {
+                language.setLanguage('de');
+                sut.save();
+
+                language.setLanguage('en');
+                sut.load();
+
+                expect(language.currentCode).toEqual('de');
             }));
 
         it('Save and Load Defaults - First dive is updated from default', inject(
@@ -280,5 +294,168 @@ describe('PreferencesStore', () => {
 
             expect(options.airBreaks).toEqual(new AirBreakOptions(true, 16, 6));
         });
+
+        it('Rebreather options are loaded after save', inject([ViewSwitchService],
+            (viewSwitch: ViewSwitchService) => {
+                viewSwitch.isComplex = true;
+                options.circuit = CircuitType.pscr;
+                options.injectionRatio = 12;
+                options.metabolicO2 = 1.5;
+                sut.save();
+
+                options.circuit = CircuitType.oc;
+                options.injectionRatio = 8;
+                options.metabolicO2 = 1;
+                sut.load();
+
+                const loadedOptions = TestBed.inject(DiveSchedules).dives[0].optionsService;
+                expect(loadedOptions.circuit).toBe(CircuitType.pscr);
+                expect(loadedOptions.injectionRatio).toBe(12);
+                expect(loadedOptions.metabolicO2).toBeCloseTo(1.5, 6);
+            }));
+
+        describe('mCCR', () => {
+            const useMccr = (viewSwitch: ViewSwitchService): void => {
+                viewSwitch.isComplex = true;
+                TestBed.inject(DiveSchedules).dives[0].tanksService.prepareForClosedCircuit();
+                options.circuit = CircuitType.mccr;
+                options.setpoint = 1.1;
+                options.o2Flow = 1.2;
+                options.loopVolume = 5;
+            };
+
+            const loadedOptions = (): OptionsService => TestBed.inject(DiveSchedules).dives[0].optionsService;
+
+            it('Options are loaded after save', inject([ViewSwitchService], (viewSwitch: ViewSwitchService) => {
+                useMccr(viewSwitch);
+                sut.save();
+
+                options.circuit = CircuitType.oc;
+                options.setpoint = 1.3;
+                options.o2Flow = 0.8;
+                options.loopVolume = 6;
+                sut.load();
+
+                const loaded = loadedOptions();
+                expect(loaded.circuit).toBe(CircuitType.mccr);
+                expect(loaded.setpoint).toBeCloseTo(1.1, 6);
+                expect(loaded.o2Flow).toBeCloseTo(1.2, 6);
+                expect(loaded.loopVolume).toBeCloseTo(5, 6);
+            }));
+
+            it('Legacy rebreather without mCCR values loads defaults', inject([ViewSwitchService],
+                (viewSwitch: ViewSwitchService) => {
+                    useMccr(viewSwitch);
+                    sut.save();
+                    const stored = JSON.parse(localStorage.getItem('preferences') ?? '{}') as AppPreferences;
+                    stored.dives.forEach(d => {
+                        delete d.options.rebreather?.setpoint;
+                        delete d.options.rebreather?.o2Flow;
+                    });
+                    localStorage.setItem('preferences', JSON.stringify(stored));
+
+                    sut.load();
+
+                    const loaded = loadedOptions();
+                    expect(loaded.circuit).toBe(CircuitType.mccr);
+                    expect(loaded.setpoint).toBeCloseTo(RebreatherDefaults.setpoint, 6);
+                    expect(loaded.o2Flow).toBeCloseTo(RebreatherDefaults.o2Flow, 6);
+                }));
+        });
+
+        describe('eCCR', () => {
+            const useEccr = (viewSwitch: ViewSwitchService): void => {
+                viewSwitch.isComplex = true;
+                TestBed.inject(DiveSchedules).dives[0].tanksService.prepareForClosedCircuit();
+                options.circuit = CircuitType.eccr;
+                options.descentSetpoint = 0.6;
+                options.bottomSetpoint = 1.2;
+                options.decoSetpoint = 1.4;
+                options.setpointSwitchDepth = 15;
+            };
+
+            const loadedOptions = (): OptionsService => TestBed.inject(DiveSchedules).dives[0].optionsService;
+
+            it('eCCR options are loaded after save', inject([ViewSwitchService], (viewSwitch: ViewSwitchService) => {
+                useEccr(viewSwitch);
+                sut.save();
+
+                options.circuit = CircuitType.oc;
+                options.descentSetpoint = 0.7;
+                options.bottomSetpoint = 1.1;
+                options.decoSetpoint = 1.3;
+                options.setpointSwitchDepth = 20;
+                sut.load();
+
+                const loaded = loadedOptions();
+                expect(loaded.circuit).toBe(CircuitType.eccr);
+                expect(loaded.descentSetpoint).toBeCloseTo(0.6, 6);
+                expect(loaded.bottomSetpoint).toBeCloseTo(1.2, 6);
+                expect(loaded.decoSetpoint).toBeCloseTo(1.4, 6);
+                expect(loaded.setpointSwitchDepth).toBeCloseTo(15, 6);
+            }));
+
+            it('Legacy rebreather without eCCR values loads defaults', inject([ViewSwitchService],
+                (viewSwitch: ViewSwitchService) => {
+                    useEccr(viewSwitch);
+                    sut.save();
+                    const stored = JSON.parse(localStorage.getItem('preferences') ?? '{}') as AppPreferences;
+                    stored.dives.forEach(d => {
+                        delete d.options.rebreather?.descentSetpoint;
+                        delete d.options.rebreather?.bottomSetpoint;
+                        delete d.options.rebreather?.decoSetpoint;
+                        delete d.options.rebreather?.setpointSwitchDepth;
+                    });
+                    localStorage.setItem('preferences', JSON.stringify(stored));
+
+                    sut.load();
+
+                    const loaded = loadedOptions();
+                    expect(loaded.circuit).toBe(CircuitType.eccr);
+                    expect(loaded.descentSetpoint).toBeCloseTo(RebreatherDefaults.descentSetpoint, 6);
+                    expect(loaded.bottomSetpoint).toBeCloseTo(RebreatherDefaults.bottomSetpoint, 6);
+                    expect(loaded.decoSetpoint).toBeCloseTo(RebreatherDefaults.decoSetpoint, 6);
+                    expect(loaded.setpointSwitchDepth).toBeCloseTo(RebreatherDefaults.setpointSwitchDepth, 6);
+                }));
+        });
+
+        it('Legacy preferences without rebreather load as open circuit', inject([ViewSwitchService],
+            (viewSwitch: ViewSwitchService) => {
+                viewSwitch.isComplex = true;
+                options.circuit = CircuitType.pscr;
+                sut.save();
+                const stored = JSON.parse(localStorage.getItem('preferences') ?? '{}') as AppPreferences;
+                stored.dives.forEach(d => delete d.options.rebreather);
+                localStorage.setItem('preferences', JSON.stringify(stored));
+
+                sut.load();
+
+                const loadedOptions = TestBed.inject(DiveSchedules).dives[0].optionsService;
+                expect(loadedOptions.isRebreather).toBe(false);
+            }));
+
+        it('Selected bailout profile is loaded after save', inject([ViewSwitchService],
+            (viewSwitch: ViewSwitchService) => {
+                viewSwitch.showBailoutProfile = true;
+                sut.save();
+                viewSwitch.showBailoutProfile = false;
+
+                sut.load();
+
+                expect(viewSwitch.showBailoutProfile).toBe(true);
+            }));
+
+        it('Legacy preferences without bailout profile show the dive profile', inject([ViewSwitchService],
+            (viewSwitch: ViewSwitchService) => {
+                viewSwitch.showBailoutProfile = true;
+                sut.save();
+                const stored = JSON.parse(localStorage.getItem('preferences') ?? '{}') as AppPreferences;
+                delete stored.options.showBailoutProfile;
+                localStorage.setItem('preferences', JSON.stringify(stored));
+
+                sut.load();
+
+                expect(viewSwitch.showBailoutProfile).toBe(false);
+            }));
     });
 });

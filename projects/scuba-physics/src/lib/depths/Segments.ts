@@ -2,6 +2,7 @@ import { Gas, Gases } from '../gases/Gases';
 import { Event, EventsFactory } from '../algorithm/CalculatedProfile';
 import { Tank } from '../consumption/Tanks';
 import { LinearFunction } from '../common/linearFunction';
+import { Precision } from '../common/precision';
 
 export class SegmentsValidator {
     public static validate(segments: Segments, gases: Gases): Event[] {
@@ -84,6 +85,11 @@ export class Segment {
 
     public get tank(): Tank | undefined {
         return this._tank;
+    }
+
+    /** True, if the segment stays at the same depth, regardless of its duration */
+    public get isFlat(): boolean {
+        return this.startDepth === this.endDepth;
     }
 
     /**
@@ -284,25 +290,17 @@ export class Segments {
         return 0;
     }
 
-    /** Calculates average depth in meters from provided segments */
-    public static averageDepth(segments: Segment[]): number {
-        if (segments.length <= 0) {
-            return 0;
+    /** Moves end depth of the segment deeper by depthDelta in meters, keeping its speed, if it isn't flat */
+    private static deepen(segment: Segment, depthDelta: number): void {
+        const depthChange = segment.endDepth - segment.startDepth;
+        const newEndDepth = segment.endDepth + depthDelta;
+
+        if (depthChange !== 0) {
+            const newDepthChange = newEndDepth - segment.startDepth;
+            segment.duration = Precision.ceil(segment.duration * newDepthChange / depthChange);
         }
 
-        let cumulativeAverage = 0;
-        let totalDuration = 0;
-
-        // Uses cumulative average to prevent number overflow for large segment durations
-        segments.forEach(segment => {
-            if (segment.duration > 0) {
-                const cumulativeWeight = segment.averageDepth * segment.duration + totalDuration * cumulativeAverage;
-                totalDuration += segment.duration;
-                cumulativeAverage = cumulativeWeight / totalDuration;
-            }
-        });
-
-        return cumulativeAverage;
+        segment.endDepth = newEndDepth;
     }
 
     /**
@@ -408,6 +406,36 @@ export class Segments {
         }
 
         return [];
+    }
+
+    /**
+     * Extends the deepest segment (the last one reaching the max. depth).
+     * In case the deepest segment is flat, the segment leading to it is deepened too.
+     * Deepened not flat segments keep their speed, i.e. their duration is prolonged.
+     * @param depthDelta Positive number of meters to add to the deepest segment
+     * @param durationDelta Positive number of seconds to add to the deepest segment
+     */
+    public extendDeepest(depthDelta: number, durationDelta: number): void {
+        const deepestIndex = this.deepestPart().length - 1;
+
+        if (deepestIndex < 0) {
+            return;
+        }
+
+        const deepest = this.segments[deepestIndex];
+        deepest.duration += durationDelta;
+
+        if (depthDelta > 0) {
+            if (deepest.isFlat && deepestIndex > 0) {
+                Segments.deepen(this.segments[deepestIndex - 1], depthDelta);
+                deepest.endDepth += depthDelta;
+            } else {
+                Segments.deepen(deepest, depthDelta);
+            }
+
+            this.fixStartDepths();
+            this.updateMaxDepth(deepest);
+        }
     }
 
     private updateMaxDepth(segment: Segment): void {

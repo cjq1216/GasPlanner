@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import {
-    AlgorithmParams, BuhlmannAlgorithm, DepthConverter, Gas, Options, Time
+    AlgorithmParams, BuhlmannAlgorithm, DepthConverterFactory, Gas, OpenCircuitBreathing, Options, Time
 } from 'scuba-physics';
 
 /**
@@ -30,14 +30,10 @@ export class NdlService {
      */
     public calculate(gas: Gas, options: Options): NdlLimit[] {
         const results: NdlLimit[] = [];
-        // 简单的深度转换器，使用标准淡水/盐水转换公式
-        const depthConverter = DepthConverter.simple();
-
+        const depthConverter = new DepthConverterFactory(options).create();
         // 计算气体的最大使用深度（MOD）
-        // MOD = (最大氧分压 / 氧气分数) - 1ATA（水深基准）
         const maxDepthBars = gas.mod(options.maxPpO2);
         let mod = depthConverter.fromBar(maxDepthBars);
-
         // 安全限制：休闲潜水最大深度不超过42米
         if(mod > 42) {
             mod = 42;
@@ -45,14 +41,13 @@ export class NdlService {
 
         // 创建 Bühlmann 算法实例用于计算免减压时间
         const algorithm = new BuhlmannAlgorithm();
+        const breathing = new OpenCircuitBreathing(depthConverter);
 
         // 遍历从12米到MOD的深度范围，12米是休闲潜水的常见起始深度
         for(let depth = 12; depth <= mod; depth += options.decoStopDistance) {
-            // 构建该深度和气体组合的算法参数
-            const parameters = AlgorithmParams.forSimpleDive(depth, gas, options);
+            const parameters = AlgorithmParams.forSimpleDive(depth, gas, options, breathing);
             // 计算该深度下的无减压时间限制
             const duration = algorithm.noDecoLimit(parameters);
-
             const found: NdlLimit = {
                 depth: depth,
                 limit: duration

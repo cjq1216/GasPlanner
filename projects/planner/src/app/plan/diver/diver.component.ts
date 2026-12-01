@@ -9,12 +9,13 @@ import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { DiverOptions } from '../../shared/models';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { PpO2Component } from '../../controls/pp-o2/pp-o2.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-diver',
     templateUrl: './diver.component.html',
     styleUrls: ['./diver.component.scss'],
-    imports: [ReactiveFormsModule, MdbFormsModule, PpO2Component]
+    imports: [ReactiveFormsModule, MdbFormsModule, PpO2Component, TranslatePipe]
 })
 export class DiverComponent extends Streamed implements OnInit {
     @Input() public diver: DiverOptions = new DiverOptions();
@@ -23,10 +24,11 @@ export class DiverComponent extends Streamed implements OnInit {
 
     private _rmvStep = 0.1;
 
-    constructor(private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
+    constructor(
+        private fb: NonNullableFormBuilder,
         private validators: ValidatorGroups,
-        public units: UnitConversion) {
+        public units: UnitConversion
+    ) {
         super();
     }
 
@@ -50,12 +52,12 @@ export class DiverComponent extends Streamed implements OnInit {
 
     public get rmvInvalid(): boolean {
         const rmv = this.diverForm.controls.rmv;
-        return this.inputs.controlInValid(rmv);
+        return InputControls.isControlInvalid(rmv);
     }
 
     public get stressRmvInvalid(): boolean {
         const rmv = this.diverForm.controls.srtessRmv;
-        return this.inputs.controlInValid(rmv);
+        return InputControls.isControlInvalid(rmv);
     }
 
     public get rmvStep(): number {

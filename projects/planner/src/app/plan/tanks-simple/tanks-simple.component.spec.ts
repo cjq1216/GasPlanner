@@ -1,3 +1,4 @@
+import { MockInstance } from 'vitest';
 import { DecimalPipe } from '@angular/common';
 import { DebugElement } from '@angular/core';
 import { ComponentFixture, TestBed, inject } from '@angular/core/testing';
@@ -22,6 +23,11 @@ import { ReloadDispatcher } from '../../shared/reloadDispatcher';
 import { TankSizeComponent } from '../../controls/tank.size/tank.size.component';
 import { MdbModalService } from 'mdb-angular-ui-kit/modal';
 import { BrowserAnimationsModule, } from '@angular/platform-browser/animations';
+import { LanguageService } from '../../shared/language.service';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
+import { renderOnPush } from '../../../testing/onPush.testing';
+import { planTestProviders } from '../../../testing/plan.testing';
+import { SettingsNormalizationService } from '../../shared/settings-normalization.service';
 
 export class SimpleTanksPage {
     constructor(private fixture: ComponentFixture<TanksSimpleComponent>) { }
@@ -53,7 +59,7 @@ describe('Tanks Simple component', () => {
     let component: TanksSimpleComponent;
     let fixture: ComponentFixture<TanksSimpleComponent>;
     let simplePage: SimpleTanksPage;
-    let dispatcherSpy: jasmine.Spy<() => void>;
+    let dispatcherSpy: MockInstance<() => void>;
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
@@ -63,7 +69,7 @@ describe('Tanks Simple component', () => {
                 ValidatorGroups, PreferencesStore, Preferences,
                 DecimalPipe, ViewSwitchService, WayPointsService,
                 SubViewStorage, ViewStates, ReloadDispatcher,
-                MdbModalService
+                MdbModalService, LanguageService, provideTestTranslate()
             ],
             imports: [
                 ReactiveFormsModule, TankSizeComponent,
@@ -78,8 +84,8 @@ describe('Tanks Simple component', () => {
         component = fixture.componentInstance;
         simplePage = new SimpleTanksPage(fixture);
         const dispatcher = TestBed.inject(ReloadDispatcher);
-        dispatcherSpy = spyOn(dispatcher, 'sendTankChanged')
-            .and.callFake(() => { });
+        dispatcherSpy = vi.spyOn(dispatcher, 'sendTankChanged')
+            .mockImplementation(() => { });
     });
 
     it('Switch to simple view rebinds first tank', () => {
@@ -115,6 +121,30 @@ describe('Tanks Simple component', () => {
         });
     });
 
+    describe('Size with more than one decimal', () => {
+        beforeEach(() => {
+            fixture.detectChanges();
+            simplePage.sizeInput.value = '12.354';
+            simplePage.sizeInput.dispatchEvent(new Event('input'));
+        });
+
+        it('stores size rounded to one decimal', () => {
+            expect(component.firstTank.size).toBe(12.4);
+        });
+
+        it('shows rounded size after rebind', () => {
+            const reopened = TestBed.createComponent(TanksSimpleComponent);
+            reopened.detectChanges();
+            expect(new SimpleTanksPage(reopened).sizeInput.value).toBe('12.4');
+        });
+
+        it('keeps rounded size when start pressure changes', () => {
+            simplePage.startPressureInput.value = '150';
+            simplePage.startPressureInput.dispatchEvent(new Event('input'));
+            expect(component.firstTank.size).toBe(12.4);
+        });
+    });
+
     it('Assign best mix rebinds the control', () => {
         fixture.detectChanges();
         // can't call component.assignBestMix();, because it needs to be triggered by the dropdown
@@ -130,7 +160,50 @@ describe('Tanks Simple component', () => {
             (units: UnitConversion) => {
                 units.imperialUnits = true;
                 const sac = component.gasSac();
-                expect(sac).toBeCloseTo(19.33836, 5);
+                expect(sac).toBeCloseTo(19.33837, 5);
             }));
+    });
+});
+
+describe('Tanks Simple component OnPush', () => {
+    it('renders tank of the dive selected outside the component', async () => {
+        TestBed.configureTestingModule({
+            providers: planTestProviders,
+            imports: [ReactiveFormsModule, TanksSimpleComponent]
+        });
+        const fixture = await renderOnPush(TanksSimpleComponent);
+        const text = (): string | null => (fixture.nativeElement as HTMLElement).textContent;
+        expect(text()).not.toContain('EAN32');
+        const schedules = TestBed.inject(DiveSchedules);
+        const second = schedules.add();
+        second.tanksService.firstTank.o2 = 32;
+
+        schedules.selected = second;
+        await fixture.whenStable();
+
+        expect(text()).toContain('EAN32');
+    });
+});
+
+describe('Tanks Simple component units switch', () => {
+    // The view creates the work pressure control only in imperial units, so it is rendered again after the switch, as the app does
+    it('renders tank size in new units after normalization', async () => {
+        TestBed.configureTestingModule({
+            providers: [...planTestProviders, SettingsNormalizationService],
+            imports: [ReactiveFormsModule, TanksSimpleComponent]
+        });
+        const units = TestBed.inject(UnitConversion);
+        const schedules = TestBed.inject(DiveSchedules);
+        const metricSize = schedules.selectedTanks.firstTank.size;
+
+        units.imperialUnits = true;
+        TestBed.inject(SettingsNormalizationService).apply();
+        const fixture = await renderOnPush(TanksSimpleComponent);
+
+        const sizeInput = (fixture.nativeElement as HTMLElement).querySelector('#tankSize') as HTMLInputElement;
+        const tank = schedules.selectedTanks.firstTank;
+        expect(tank.workingPressure).toBeGreaterThan(0);
+        expect(Number(sizeInput.value)).toBeCloseTo(tank.size, 1);
+        expect(Number(sizeInput.value)).toBeGreaterThan(metricSize * 3);
     });
 });

@@ -1,4 +1,4 @@
-import { EventEmitter, Injectable, Input, Output } from '@angular/core';
+import { EventEmitter, Injectable, Input, Output, signal } from '@angular/core';
 import { DiveSchedules } from './dive.schedules';
 import { DateFormats } from './formaters';
 import { WayPoint } from './wayPoint';
@@ -13,9 +13,9 @@ import { WayPoint } from './wayPoint';
 export class SelectedWaypoint {
     // 选中路点变化时向外发射的事件，接收方可订阅此事件获取最新的选中状态
     @Output() public selectedChanged = new EventEmitter<WayPoint | undefined>();
-
-    // 记录上一次选中的路点，用于取消之前路点的选中状态
-    private lastSelected: WayPoint | undefined;
+    // selected by hovering the profile chart, while the way points table shows it
+    // 保存当前选中路点，以便下一次选择时取消高亮。
+    private readonly _lastSelected = signal<WayPoint | undefined>(undefined);
 
     constructor(private schedules: DiveSchedules) {}
 
@@ -55,22 +55,21 @@ export class SelectedWaypoint {
      */
     @Input()
     public set selected(point: WayPoint | undefined) {
-        // 如果存在上一次选中的路点，取消其选中状态
-        if (this.lastSelected) {
-            this.lastSelected.selected = false;
+        const lastSelected = this._lastSelected();
+        if (lastSelected) {
+            lastSelected.selected = false;
         }
-
-        // 更新 lastSelected 为新的路点
-        this.lastSelected = point;
 
         // 如果新的路点存在，设置其为选中状态(用于视觉高亮等)
         if (point) {
-            if (this.lastSelected) {
-                this.lastSelected.selected = true;
-            }
+            point.selected = true;
         }
 
-        // 通知订阅者选中状态已变更
-        this.selectedChanged.emit(this.lastSelected);
+        this._lastSelected.set(point);
+        this.selectedChanged.emit(point);
+    }
+
+    public isSelected(point: WayPoint): boolean {
+        return this._lastSelected() === point;
     }
 }

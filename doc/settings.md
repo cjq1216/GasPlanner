@@ -30,7 +30,7 @@ Here you can find default options used when you open the application and plan ne
 * `最大减压 ppO2`：仅在计算上浮或 rock bottom 计算中选择最佳减压气体时使用。减压时 1.6 是通常建议的值。
 
 > In both cases the ppO2 value should never be higher than 1.6 for recreational divers.
-> 
+>
 > 在两种情况下，休闲潜水员的 ppO2 值都不应高于 1.6。
 
 ## 忽略的问题 / Ignored Issues
@@ -41,8 +41,8 @@ Every switch is associated with one type of issue. Here you can disable issues w
 
 ## 操作按钮 / Action Buttons
 
-* `Use`: Used to save current settings to be able to use them in later planning. This stores the content of dive planning including settings to your browser cookies in your local computer.
-* `使用`：用于保存当前设置，以便在后续计划中使用。这会将潜水计划内容（包括设置）存储到本地计算机的浏览器 cookie 中。
+* `Use`: Saves the current settings in your browser's local storage for future dive plans.
+* `使用`：将当前设置保存在浏览器的本地存储中，供后续潜水计划使用。
 
 * `Reset to default`: Used to reset all settings to default values on the screen. This does not apply the settings yet. To apply them use `Use` button.
 * `重置为默认值`：用于将所有设置重置为屏幕上的默认值。这不会立即应用设置。要应用它们，请使用`使用`按钮。

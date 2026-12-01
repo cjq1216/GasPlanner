@@ -1,11 +1,9 @@
 # Altitude / 海拔
 
+The altitude diving calculator estimates altitude from the current air pressure and calculates the equivalent sea-level depth from the actual depth.
 
-The altitude diving calculator helps to estimate altitude from the current air pressure and based on the provided actual depth helps to estimate current depth.
+海拔潜水计算器根据当前气压估算海拔，并根据实际水深计算等效的海平面深度。
 
-高度潜水计算器帮助估算当前气压对应的高度，并根据提供的实际深度估算当前深度。
+For example, if you plan to dive to 20 m at an altitude of 300 m (about 1,000 ft) using air tables for sea-level dives, use the `Theoretical sea level depth` as the adjusted target depth.
 
-Eg. you are going to dive at altitude 300 m (100 ft) to 20 meters and you are going to use air tables for dives at sea level. So you can the use Theoretical sea level depth as adjusted target depth for your planned dive.
-
-**示例：** 你计划在 300 米（100 英尺）海拔进行 20 米深度潜水，但使用的是海平面气压的空气表格。这时你可以使用"理论海平面深度"作为调整后的目标深度来进行潜水计划。
-
+**示例：** 如果你计划在海拔 300 米（约 1,000 英尺）处下潜至 20 米，并使用海平面空气潜水表，请用计算出的「理论海平面深度」作为调整后的目标深度。

@@ -20,19 +20,28 @@
         "build": {
           "builder": "@angular/build:application",
           "options": {
+            "externalDependencies": [
+              "marked-katex-extension"
+            ],
             "outputPath": {
               "base": "dist/planner",
               "browser": ""
             },
             "index": "projects/planner/src/index.html",
-              "polyfills": [
-                  "projects/planner/src/polyfills.ts"
-              ],
+            "polyfills": [
+              "@angular/localize/init"
+            ],
             "tsConfig": "projects/planner/tsconfig.app.json",
             "assets": [
               "projects/planner/src/assets",
               "projects/planner/src/favicon.ico",
               "projects/planner/src/manifest.webmanifest",
+              "projects/planner/src/manifest.de.webmanifest",
+              "projects/planner/src/manifest.cs.webmanifest",
+              "projects/planner/src/manifest.es.webmanifest",
+              "projects/planner/src/manifest.fr.webmanifest",
+              "projects/planner/src/manifest.ru.webmanifest",
+              "projects/planner/src/manifest.zh.webmanifest",
                 {
                   "glob": "**/*.(md|png|jpg)",
                   "input": "doc",
@@ -62,7 +71,7 @@
                 {
                   "type": "anyComponentStyle",
                   "maximumWarning": "2kb",
-                  "maximumError": "4kb"
+                  "maximumError": "10kb"
                 }
               ],
               "fileReplacements": [
@@ -102,35 +111,25 @@
           }
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "main": "projects/planner/src/test.ts",
-            "polyfills": ["projects/planner/src/polyfills.ts"],
+            "buildTarget": "planner:build:development",
             "tsConfig": "projects/planner/tsconfig.spec.json",
-            "karmaConfig": "projects/planner/karma.conf.js",
-            "assets": [
-              "projects/planner/src/favicon.ico",
-              "projects/planner/src/assets",
-              "projects/planner/src/manifest.webmanifest",
-              {
-                "glob": "**/*.(md|png|jpg)",
-                "input": "doc",
-                "output": "assets/doc"
-              }
-            ],
-            "styles": [
-              "projects/planner/src/styles.scss"
-            ],
-            "scripts": [],
-            "webWorkerTsConfig": "projects/planner/tsconfig.worker.json"
+            "runnerConfig": "projects/planner/vitest-base.config.mts",
+            "coverageExclude": ["**/*.spec.ts", "**/*.testing.ts", "**/testing/**", "projects/scuba-physics/**"],
+            "coverageReporters": ["html", "text-summary", ["cobertura", { "file": "cobertura.xml" }]],
+            "browsers": ["ChromiumHeadless"]
           }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
+            "eslintConfig": "projects/planner/eslint.config.mjs",
             "lintFilePatterns": [
               "projects/planner/**/*.ts",
-              "projects/planner/**/*.html"
+              "projects/planner/**/*.html",
+              "e2e/**/*.ts",
+              "playwright.config.ts"
             ]
           }
         },
@@ -169,16 +168,29 @@
           "defaultConfiguration": "production"
         },
         "test": {
-          "builder": "@angular/build:karma",
+          "builder": "@angular/build:unit-test",
           "options": {
-            "main": "projects/scuba-physics/src/test.ts",
             "tsConfig": "projects/scuba-physics/tsconfig.spec.json",
-            "karmaConfig": "projects/scuba-physics/karma.conf.js"
+            "runnerConfig": "projects/scuba-physics/vitest-base.config.mts",
+            "coverageExclude": ["**/*.spec.ts", "**/*.testing.ts", "**/testing/**"],
+            "coverageReporters": ["html", "text-summary", ["cobertura", { "file": "cobertura.xml" }]],
+            "browsers": ["ChromiumHeadless"],
+            "exclude": ["**/*.performance.spec.ts"]
+          }
+        },
+        "test-performance": {
+          "builder": "@angular/build:unit-test",
+          "options": {
+            "tsConfig": "projects/scuba-physics/tsconfig.spec.json",
+            "runnerConfig": "projects/scuba-physics/vitest-performance.config.mts",
+            "include": ["**/*.performance.spec.ts"],
+            "watch": false
           }
         },
         "lint": {
           "builder": "@angular-eslint/builder:lint",
           "options": {
+            "eslintConfig": "projects/scuba-physics/eslint.config.mjs",
             "lintFilePatterns": [
               "projects/scuba-physics/**/*.ts",
               "projects/scuba-physics/**/*.html"

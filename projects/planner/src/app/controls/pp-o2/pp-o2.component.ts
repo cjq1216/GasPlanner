@@ -5,12 +5,13 @@ import { InputControls } from '../../shared/inputcontrols';
 import { UnitConversion } from '../../shared/UnitConversion';
 import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-pp-o2',
     templateUrl: './pp-o2.component.html',
     styleUrls: ['./pp-o2.component.scss'],
-    imports: [ReactiveFormsModule, MdbFormsModule]
+    imports: [ReactiveFormsModule, MdbFormsModule, TranslatePipe]
 })
 export class PpO2Component implements OnInit {
     @Input() public maxPpO2 = 1.4;
@@ -20,13 +21,12 @@ export class PpO2Component implements OnInit {
     @Output() public ppO2Change = new EventEmitter<number>();
 
     constructor(private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
         private validators: ValidatorGroups,
         public units: UnitConversion) { }
 
     public get ppO2Invalid(): boolean {
         const maxPpO2Field = this.pO2Form.get(this.controlName);
-        return !maxPpO2Field || this.inputs.controlInValid(maxPpO2Field);
+        return !maxPpO2Field || InputControls.isControlInvalid(maxPpO2Field);
     }
 
     public ngOnInit(): void {

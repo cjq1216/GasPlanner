@@ -4,7 +4,9 @@ import { Time } from '../physics/Time';
 import { Precision } from '../common/precision';
 import { Segment, Segments } from './Segments';
 import { BuhlmannAlgorithm } from '../algorithm/BuhlmannAlgorithm';
-import { AlgorithmParams, RestingParameters } from "../algorithm/BuhlmannAlgorithmParameters";
+import { AlgorithmParams, RestingParameters } from '../algorithm/BuhlmannAlgorithmParameters';
+import { BailoutBreathing, BreathingModel } from '../ccr/BreathingModel';
+import { DepthConverterFactory } from '../physics/depth-converter';
 
 /** Creates skeleton for dive profile */
 export class PlanFactory {
@@ -40,7 +42,13 @@ export class PlanFactory {
         return Precision.ceil(estimate);
     }
 
-    public static emergencyAscent(originalPlan: Segment[], options: Options, tanks: Tank[], surfaceInterval?: RestingParameters): Segment[] {
+    /**
+     * Calculates ascent from the deepest part of the dive, in case of problem.
+     * @param breathing Breathing model of the dive, used till the end of the deepest point.
+     * Everything after it (problem solving, user defined and calculated ascent) is breathed as open circuit from the tanks (bailout).
+     */
+    public static emergencyAscent(originalPlan: Segment[], options: Options, tanks: Tank[],
+        breathing: BreathingModel, surfaceInterval?: RestingParameters): Segment[] {
         const profile = Segments.fromCollection(originalPlan);
         const emergencySegments = profile.deepestPart();
         const issueSegmentIndex = emergencySegments.length;
@@ -56,11 +64,18 @@ export class PlanFactory {
         const emergencyPlan = Segments.fromCollection(emergencySegments);
         const gases = Tanks.toGases(tanks);
         const algorithm = new BuhlmannAlgorithm();
-        const parameters = AlgorithmParams.forMultilevelDive(emergencyPlan, gases, options, surfaceInterval);
+        const bailout = PlanFactory.bailoutBreathing(options, breathing);
+        // the diver bails out at the end of the deepest point
+        const parameters = AlgorithmParams.forMultilevelDive(emergencyPlan, gases, options, bailout, surfaceInterval, issueSegmentIndex);
         const calculatedProfile = algorithm.decompression(parameters);
         const emergencyProfile = calculatedProfile.segments;
         const ascent = emergencyProfile.slice(issueSegmentIndex, emergencyProfile.length);
         return ascent;
+    }
+
+    private static bailoutBreathing(options: Options, breathing: BreathingModel): BreathingModel {
+        const depthConverter = new DepthConverterFactory(options).create();
+        return new BailoutBreathing(breathing, depthConverter);
     }
 
     // in case of user defined gas switch without stay at depth (in ascent segment),

@@ -1,14 +1,15 @@
-import { Injectable } from '@angular/core';
+import { computed, Injectable, signal } from '@angular/core';
 import {
     DefaultOptions, Diver, OptionDefaults,
     Options, SafetyStop, Salinity, GasToxicity,
-    AirBreakOptions
+    AirBreakOptions, CircuitType
 } from 'scuba-physics';
 import { StandardGradientsService } from './standard-gradients.service';
 import { UnitConversion } from './UnitConversion';
 import { DiverOptions } from './models';
-import {ReloadDispatcher} from './reloadDispatcher';
+import { ReloadDispatcher } from './reloadDispatcher';
 
+/** All options stored in metric units */
 /**
  * 潜水规划选项服务
  * 统一管理所有潜水规划相关的配置选项，包括：
@@ -21,11 +22,13 @@ import {ReloadDispatcher} from './reloadDispatcher';
 @Injectable()
 export class OptionsService {
     /** 允许设置的最低速度值（米/分钟），用于最后 6 米的困难减压情况 */
+    /** Allows set lower speed as 0.1 m/min. for last 6 m on hard deco */
     private static readonly minimumSpeed = 0.1;
-    /** 安全停留关闭时的显示名称 */
-    public readonly safetyOffName = 'Never';
-    /** 安全停留开启时的显示名称 */
-    public readonly safetyOnName = 'Always';
+    /** 安全停留关闭选项的翻译键 */
+    public readonly safetyOffName = 'options.safetyOff';
+    /** 安全停留开启选项的翻译键 */
+    public readonly safetyOnName = 'options.safetyOn';
+    public readonly safetyAutoName = 'options.safetyAuto';
     /** 标准梯度服务，用于匹配预设的 GF 组合 */
     private standardGradients = new StandardGradientsService();
     /** 核心选项对象，存储所有潜水规划参数 */
@@ -33,7 +36,10 @@ export class OptionsService {
     /** 潜水员对象，存储个体化的生理参数 */
     private _diver: Diver = new Diver();
     /** 气体毒性计算服务 */
-    private _toxicity = new GasToxicity(this.options);
+    // new instance after options changed, so views showing gas properties derived from it are refreshed
+    private readonly _toxicity = computed(() => new GasToxicity(this.tracked));
+    // Options are edited in place, each change increases it and each getter reads it to track the change.
+    private readonly _version = signal(0);
 
     /**
      * 构造函数
@@ -43,7 +49,9 @@ export class OptionsService {
     constructor(private units: UnitConversion, private dispatcher: ReloadDispatcher) {
         this.options.salinity = Salinity.fresh;
         this.options.safetyStop = SafetyStop.auto;
-        // 默认使用公制单位，因为没有实际用例需要默认创建英制单位的服务
+        // units rounded default values aren't provided,
+        // because there is no real use case where this service
+        // is created with imperial units by default
     }
 
     /**
@@ -51,7 +59,7 @@ export class OptionsService {
      * 用于计算氧分压、氮麻醉等气体相关安全指标
      */
     public get toxicity(): GasToxicity {
-        return this._toxicity;
+        return this._toxicity();
     }
 
     /**
@@ -59,7 +67,7 @@ export class OptionsService {
      * 包含潜水员生理参数和规划选项的完整配置
      */
     public get diverOptions(): DiverOptions {
-        return new DiverOptions(this.options, this._diver);
+        return new DiverOptions(this.tracked, this._diver, () => this.changed());
     }
 
     /**
@@ -67,13 +75,8 @@ export class OptionsService {
      * END 用于控制氮麻醉效应，通常设置为 30m 或更低
      */
     public get maxEND(): number {
-        const source = this.options.maxEND;
+        const source = this.tracked.maxEND;
         return this.units.fromMeters(source);
-    }
-
-    /** 设置最大 END 值，会转换为公制单位存储 */
-    public set maxEND(newValue: number) {
-        this.options.maxEND = this.units.toMeters(newValue);
     }
 
     /**
@@ -81,13 +84,8 @@ export class OptionsService {
      * 通常是 3m 或 6m，低于此深度进入减压模式
      */
     public get lastStopDepth(): number {
-        const source = this.options.lastStopDepth;
+        const source = this.tracked.lastStopDepth;
         return this.units.fromMeters(source);
-    }
-
-    /** 设置最后停留深度，会转换为公制单位存储 */
-    public set lastStopDepth(newValue: number) {
-        this.options.lastStopDepth = this.units.toMeters(newValue);
     }
 
     /**
@@ -95,8 +93,245 @@ export class OptionsService {
      * 潜水员下潜时的速度，过快可能影响耳膜安全
      */
     public get descentSpeed(): number {
-        const source = this.options.descentSpeed;
+        const source = this.tracked.descentSpeed;
         return this.units.fromMeters(source);
+    }
+
+    /**
+     * 获取 6 米以内上升速度
+     * 这是最关键的减速区，需要更缓慢的上升以避免减压病
+     */
+    public get ascentSpeed6m(): number {
+        const source = this.tracked.ascentSpeed6m;
+        return this.units.fromMeters(source);
+    }
+
+    /**
+     * 获取 50% 深度到 6 米之间的上升速度
+     * 从一半深度上升到 6 米区域的速度
+     */
+    public get ascentSpeed50percTo6m(): number {
+        const source = this.tracked.ascentSpeed50percTo6m;
+        return this.units.fromMeters(source);
+    }
+
+    /**
+     * 获取 50% 深度处的上升速度
+     * 从水面的50%深度位置开始上升的速度
+     */
+    public get ascentSpeed50perc(): number {
+        const source = this.tracked.ascentSpeed50perc;
+        return this.units.fromMeters(source);
+    }
+
+    /**
+     * 获取海拔高度
+     * 高海拔地区大气压力降低，需要调整减压计算
+     */
+    public get altitude(): number {
+        const source = this.tracked.altitude;
+        return this.units.fromMeters(source);
+    }
+
+    /**
+     * 获取气体切换持续时间
+     * 切换高氧气体后需要等待的分钟数，以确保组织平衡
+     */
+    public get gasSwitchDuration(): number {
+        return this.tracked.gasSwitchDuration;
+    }
+
+    /**
+     * 获取低 gf（梯度因子）值
+     * GF 控制减压的保守程度，低值更保守
+     */
+    public get gfLow(): number {
+        return this.tracked.gfLow;
+    }
+
+    /**
+     * 获取高 gf（梯度因子）值
+     * 高值在浅水区使用，允许更快的减压
+     */
+    public get gfHigh(): number {
+        return this.tracked.gfHigh;
+    }
+
+    /**
+     * 获取减压阶段的最大氧分压限制
+     * 减压停留时可以使用更高的 PpO2，通常设为 1.6 atm
+     */
+    public get maxDecoPpO2(): number {
+        return this.tracked.maxDecoPpO2;
+    }
+
+    /**
+     * 获取整个潜水过程中的最大氧分压限制
+     * 通常设为 1.4 atm（休闲潜水）或 1.6 atm（技术潜水）
+     */
+    public get maxPpO2(): number {
+        return this.tracked.maxPpO2;
+    }
+
+    /**
+     * 获取氧气的麻醉系数设置
+     * true 表示氧气具有麻醉效果（使用 WELEX 公式）
+     * false 表示氧气不具麻醉效果
+     */
+    public get oxygenNarcotic(): boolean {
+        return this.tracked.oxygenNarcotic;
+    }
+
+    /**
+     * 获取问题解决持续时间（分钟）
+     * 用于计算在水下遇到问题时的额外气体消耗和减压风险
+     */
+    public get problemSolvingDuration(): number {
+        return this.tracked.problemSolvingDuration;
+    }
+
+    /**
+     * 获取是否将停留时间四舍五入到整分钟
+     * true 表示所有减压停留时间都会四舍五入到分钟
+     */
+    public get roundStopsToMinutes(): boolean {
+        return this.tracked.roundStopsToMinutes;
+    }
+
+    /**
+     * 获取当前盐度设置
+     * 淡水与海水密度不同，影响浮力和呼吸气体的计算
+     */
+    public get salinity(): Salinity {
+        return this.tracked.salinity;
+    }
+
+    /** 自动安全停留的触发深度，使用当前显示单位 */
+    public get safetyAutoLevel(): number {
+        return this.units.defaults.autoStopLevel;
+    }
+
+    /** 当前安全停留选项的翻译键 */
+    public get safetyStopKey(): string {
+        switch (this.tracked.safetyStop) {
+            case SafetyStop.never:
+                return this.safetyOffName;
+            case SafetyStop.always:
+                return this.safetyOnName;
+            default:
+                return this.safetyAutoName;
+        }
+    }
+
+    public get safetyAutoParams(): Record<string, unknown> {
+        return { level: this.safetyAutoLevel, unit: this.units.length };
+    }
+
+    /**
+     * 获取空气休息（Air Break）选项配置
+     * 用于技术潜水中的空气休息时段设置
+     */
+    public get airBreaks(): AirBreakOptions {
+        return this.tracked.airBreaks;
+    }
+
+    public get circuit(): CircuitType {
+        return this.tracked.rebreather.circuit;
+    }
+
+    public get isRebreather(): boolean {
+        return this.circuit !== CircuitType.oc;
+    }
+
+    public get isPscr(): boolean {
+        return this.circuit === CircuitType.pscr;
+    }
+
+    public get isMccr(): boolean {
+        return this.circuit === CircuitType.mccr;
+    }
+
+    public get isEccr(): boolean {
+        return this.circuit === CircuitType.eccr;
+    }
+
+    /** Rebreather with diluent and oxygen tanks holding a setpoint (mCCR or eCCR) */
+    public get isClosedCircuit(): boolean {
+        return this.isMccr || this.isEccr;
+    }
+
+    public get injectionRatio(): number {
+        return this.tracked.rebreather.injectionRatio;
+    }
+
+    /** mCCR target ppO2 in bars */
+    public get setpoint(): number {
+        return this.tracked.rebreather.setpoint;
+    }
+
+    /** eCCR setpoint in bars shallower than the switch depth */
+    public get descentSetpoint(): number {
+        return this.tracked.rebreather.descentSetpoint;
+    }
+
+    /** eCCR setpoint in bars deeper than the switch depth */
+    public get bottomSetpoint(): number {
+        return this.tracked.rebreather.bottomSetpoint;
+    }
+
+    /** eCCR setpoint in bars from the deepest point */
+    public get decoSetpoint(): number {
+        return this.tracked.rebreather.decoSetpoint;
+    }
+
+    /** eCCR setpoint switch depth in current length units */
+    public get setpointSwitchDepth(): number {
+        const source = this.tracked.rebreather.setpointSwitchDepth;
+        return this.units.fromMeters(source);
+    }
+
+    /** In current volume units per minute */
+    public get o2Flow(): number {
+        const source = this.tracked.rebreather.o2Flow;
+        return this.units.fromLiter(source);
+    }
+
+    /** In current volume units */
+    public get loopVolume(): number {
+        const source = this.tracked.rebreather.loopVolume;
+        return this.units.fromLiter(source);
+    }
+
+    /** In current volume units per minute */
+    public get metabolicO2(): number {
+        const source = this.tracked.rebreather.metabolicO2;
+        return this.units.fromLiter(source);
+    }
+
+    /**
+     * 获取减压停留间距
+     * 控制减压停留点之间的间隔距离
+     */
+    public get decoStopDistance(): number {
+        const source = this.tracked.decoStopDistance;
+        return this.units.fromMeters(source);
+    }
+
+    private get tracked(): Options {
+        this._version();
+        return this.options;
+    }
+
+    /** 设置最大 END 值，会转换为公制单位存储 */
+    public set maxEND(newValue: number) {
+        this.options.maxEND = this.units.toMeters(newValue);
+        this.changed();
+    }
+
+    /** 设置最后停留深度，会转换为公制单位存储 */
+    public set lastStopDepth(newValue: number) {
+        this.options.lastStopDepth = this.units.toMeters(newValue);
+        this.changed();
     }
 
     /**
@@ -111,15 +346,7 @@ export class OptionsService {
         }
 
         this.options.descentSpeed = converted;
-    }
-
-    /**
-     * 获取 6 米以内上升速度
-     * 这是最关键的减速区，需要更缓慢的上升以避免减压病
-     */
-    public get ascentSpeed6m(): number {
-        const source = this.options.ascentSpeed6m;
-        return this.units.fromMeters(source);
+        this.changed();
     }
 
     /**
@@ -134,15 +361,7 @@ export class OptionsService {
         }
 
         this.options.ascentSpeed6m = converted;
-    }
-
-    /**
-     * 获取 50% 深度到 6 米之间的上升速度
-     * 从一半深度上升到 6 米区域的速度
-     */
-    public get ascentSpeed50percTo6m(): number {
-        const source = this.options.ascentSpeed50percTo6m;
-        return this.units.fromMeters(source);
+        this.changed();
     }
 
     /**
@@ -156,15 +375,7 @@ export class OptionsService {
         }
 
         this.options.ascentSpeed50percTo6m = converted;
-    }
-
-    /**
-     * 获取 50% 深度处的上升速度
-     * 从水面的50%深度位置开始上升的速度
-     */
-    public get ascentSpeed50perc(): number {
-        const source = this.options.ascentSpeed50perc;
-        return this.units.fromMeters(source);
+        this.changed();
     }
 
     /**
@@ -175,191 +386,142 @@ export class OptionsService {
     public set ascentSpeed50perc(newValue: number) {
         const converted = this.units.toMeters(newValue);
 
-        // 复制/粘贴 0 到上升/下降速度字段时会导致 UI 冻结
-        // 不需要单位转换，因为对于此用例需要至少一些有限值
+        // somehow noticed frozen UI in case copy/paste 0 into the asc/desc fields
+        // not need to be converted by units since for our use case need at least some finite value
         if (converted < OptionsService.minimumSpeed) {
             return;
         }
 
         this.options.ascentSpeed50perc = converted;
-    }
-
-    /**
-     * 获取海拔高度
-     * 高海拔地区大气压力降低，需要调整减压计算
-     */
-    public get altitude(): number {
-        const source = this.options.altitude;
-        return this.units.fromMeters(source);
+        this.changed();
     }
 
     /** 设置海拔高度，会转换为公制单位存储 */
     public set altitude(newValue: number) {
         this.options.altitude = this.units.toMeters(newValue);
-    }
-
-    /**
-     * 获取气体切换持续时间
-     * 切换高氧气体后需要等待的分钟数，以确保组织平衡
-     */
-    public get gasSwitchDuration(): number {
-        return this.options.gasSwitchDuration;
+        this.changed();
     }
 
     /** 设置气体切换持续时间（分钟） */
     public set gasSwitchDuration(newValue: number) {
         this.options.gasSwitchDuration = newValue;
-    }
-
-    /**
-     * 获取低 gf（梯度因子）值
-     * GF 控制减压的保守程度，低值更保守
-     */
-    public get gfLow(): number {
-        return this.options.gfLow;
+        this.changed();
     }
 
     /** 设置低梯度因子值 */
     public set gfLow(newValue: number) {
         this.options.gfLow = newValue;
-    }
-
-    /**
-     * 获取高 gf（梯度因子）值
-     * 高值在浅水区使用，允许更快的减压
-     */
-    public get gfHigh(): number {
-        return this.options.gfHigh;
+        this.changed();
     }
 
     /** 设置高梯度因子值 */
     public set gfHigh(newValue: number ){
         this.options.gfHigh = newValue;
-    }
-
-    /**
-     * 获取减压阶段的最大氧分压限制
-     * 减压停留时可以使用更高的 PpO2，通常设为 1.6 atm
-     */
-    public get maxDecoPpO2(): number {
-        return this.options.maxDecoPpO2;
+        this.changed();
     }
 
     /** 设置减压阶段的最大氧分压 */
     public set maxDecoPpO2(newValue: number) {
         this.options.maxDecoPpO2 = newValue;
-    }
-
-    /**
-     * 获取整个潜水过程中的最大氧分压限制
-     * 通常设为 1.4 atm（休闲潜水）或 1.6 atm（技术潜水）
-     */
-    public get maxPpO2(): number {
-        return this.options.maxPpO2;
+        this.changed();
     }
 
     /** 设置最大氧分压 */
     public set maxPpO2(newValue: number) {
         this.options.maxPpO2 = newValue;
-    }
-
-    /**
-     * 获取氧气的麻醉系数设置
-     * true 表示氧气具有麻醉效果（使用 WELEX 公式）
-     * false 表示氧气不具麻醉效果
-     */
-    public get oxygenNarcotic(): boolean {
-        return this.options.oxygenNarcotic;
+        this.changed();
     }
 
     /** 设置氧气是否具有麻醉效果 */
     public set oxygenNarcotic(newValue: boolean) {
         this.options.oxygenNarcotic = newValue;
-    }
-
-    /**
-     * 获取问题解决持续时间（分钟）
-     * 用于计算在水下遇到问题时的额外气体消耗和减压风险
-     */
-    public get problemSolvingDuration(): number {
-        return this.options.problemSolvingDuration;
+        this.changed();
     }
 
     /** 设置问题解决持续时间 */
     public set problemSolvingDuration(newValue: number) {
         this.options.problemSolvingDuration = newValue;
-    }
-
-    /**
-     * 获取是否将停留时间四舍五入到整分钟
-     * true 表示所有减压停留时间都会四舍五入到分钟
-     */
-    public get roundStopsToMinutes(): boolean {
-        return this.options.roundStopsToMinutes;
+        this.changed();
     }
 
     /** 设置是否将停留时间四舍五入到整分钟 */
     public set roundStopsToMinutes(newValue: boolean) {
         this.options.roundStopsToMinutes = newValue;
-    }
-
-    /**
-     * 获取当前盐度设置
-     * 淡水与海水密度不同，影响浮力和呼吸气体的计算
-     */
-    public get salinity(): Salinity {
-        return this.options.salinity;
+        this.changed();
     }
 
     /** 设置盐度（淡水/海水） */
     public set salinity(newValue: Salinity) {
         this.options.salinity = newValue;
-    }
-
-    /**
-     * 获取自动安全停留的显示名称
-     * 根据用户单位系统返回本地化的显示文本
-     */
-    public get safetyAutoName(): string {
-        const level = this.units.defaults.autoStopLevel;
-        return `Auto (> ${level} ${this.units.length})`;
-    }
-
-    /**
-     * 获取当前安全停留选项的显示名称
-     * 根据设置返回 "Never"、"Always" 或 "Auto (> Xm)"
-     */
-    public get safetyStopOption(): string {
-        switch (this.options.safetyStop) {
-            case SafetyStop.never:
-                return this.safetyOffName;
-            case SafetyStop.always:
-                return this.safetyOnName;
-            default:
-                return this.safetyAutoName;
-        }
-    }
-
-    /**
-     * 获取空气休息（Air Break）选项配置
-     * 用于技术潜水中的空气休息时段设置
-     */
-    public get airBreaks(): AirBreakOptions {
-        return this.options.airBreaks;
-    }
-
-    /**
-     * 获取减压停留间距
-     * 控制减压停留点之间的间隔距离
-     */
-    public get decoStopDistance(): number {
-        const source = this.options.decoStopDistance;
-        return this.units.fromMeters(source);
+        this.changed();
     }
 
     /** 设置减压停留间距，会转换为公制单位存储 */
     public set decoStopDistance(newValue: number) {
         this.options.decoStopDistance = this.units.toMeters(newValue);
+        this.changed();
+    }
+
+    /** in minutes */
+    public set airBreakOxygenDuration(newValue: number) {
+        this.options.airBreaks.oxygenDuration = newValue;
+        this.changed();
+    }
+
+    /** in minutes */
+    public set airBreakBottomGasDuration(newValue: number) {
+        this.options.airBreaks.bottomGasDuration = newValue;
+        this.changed();
+    }
+
+    public set circuit(newValue: CircuitType) {
+        this.options.rebreather.circuit = newValue;
+        this.changed();
+    }
+
+    public set injectionRatio(newValue: number) {
+        this.options.rebreather.injectionRatio = newValue;
+        this.changed();
+    }
+
+    public set metabolicO2(newValue: number) {
+        this.options.rebreather.metabolicO2 = this.units.toLiter(newValue);
+        this.changed();
+    }
+
+    public set setpoint(newValue: number) {
+        this.options.rebreather.setpoint = newValue;
+        this.changed();
+    }
+
+    public set descentSetpoint(newValue: number) {
+        this.options.rebreather.descentSetpoint = newValue;
+        this.changed();
+    }
+
+    public set bottomSetpoint(newValue: number) {
+        this.options.rebreather.bottomSetpoint = newValue;
+        this.changed();
+    }
+
+    public set decoSetpoint(newValue: number) {
+        this.options.rebreather.decoSetpoint = newValue;
+        this.changed();
+    }
+
+    public set setpointSwitchDepth(newValue: number) {
+        this.options.rebreather.setpointSwitchDepth = this.units.toMeters(newValue);
+        this.changed();
+    }
+
+    public set o2Flow(newValue: number) {
+        this.options.rebreather.o2Flow = this.units.toLiter(newValue);
+        this.changed();
+    }
+
+    public set loopVolume(newValue: number) {
+        this.options.rebreather.loopVolume = this.units.toLiter(newValue);
+        this.changed();
     }
 
     /**
@@ -386,6 +548,7 @@ export class OptionsService {
      */
     public useSafetyOff(): void {
         this.options.safetyStop = SafetyStop.never;
+        this.changed();
     }
 
     /**
@@ -394,6 +557,7 @@ export class OptionsService {
      */
     public useSafetyAuto(): void {
         this.options.safetyStop = SafetyStop.auto;
+        this.changed();
     }
 
     /**
@@ -402,6 +566,7 @@ export class OptionsService {
      */
     public useSafetyOn(): void {
         this.options.safetyStop = SafetyStop.always;
+        this.changed();
     }
 
     /**
@@ -412,6 +577,7 @@ export class OptionsService {
      */
     public loadFrom(newOptions: Options, diver: Diver): void {
         this.options.loadFrom(newOptions);
+        this.changed();
         const newDiver = new DiverOptions(newOptions, diver);
         this.applyDiver(newDiver);
         // 通知所有监听器选项已重新加载
@@ -425,6 +591,7 @@ export class OptionsService {
      */
     public applyDiver(diver: DiverOptions): void {
         this.diverOptions.loadFrom(diver);
+        this.changed();
     }
 
     /**
@@ -433,9 +600,13 @@ export class OptionsService {
      * 用于确保用户界面显示清晰的配置状态
      */
     public resetToSimple(): void {
+        // rebreathers are available only in complex mode
+        this.options.rebreather.circuit = CircuitType.oc;
+        this.changed();
         const foundGfLabel = this.standardGradients.labelFor(this.gfLow, this.gfHigh);
         if(foundGfLabel === '') {
             OptionDefaults.setMediumConservatism(this.options);
+            this.changed();
         }
     }
 
@@ -444,6 +615,8 @@ export class OptionsService {
      * @returns 完整的 Options 对象，用于直接访问底层计算参数
      * @note 未使用继承以允许覆盖某些属性，后续可考虑重构
      */
+    // didn't use inheritance to be able override some properties
+    // can be considered later
     public getOptions(): Options {
         return this.options;
     }
@@ -462,6 +635,11 @@ export class OptionsService {
      */
     public switchAirBreaks(): void {
         this.airBreaks.enabled = !this.airBreaks.enabled;
+        this.changed();
+    }
+
+    private changed(): void {
+        this._version.update(v => v + 1);
     }
 
     /**
@@ -476,8 +654,9 @@ export class OptionsService {
         this.options.ascentSpeed6m = this.units.toMeters(newValues.ascentSpeed6m);
         this.options.descentSpeed = this.units.toMeters(newValues.descentSpeed);
         this.options.lastStopDepth = this.units.toMeters(newValues.lastStopDepth);
-        this.options.maxEND = this.units.toMeters(newValues.maxEND);
+        this.options.maxEND =this.units.toMeters(newValues.maxEND);
         // 应用其他通用推荐设置
         OptionDefaults.useGeneralRecommended(this.options);
+        this.changed();
     }
 }

@@ -1,31 +1,37 @@
 <div class="card">
   <app-card-header
-    cardTitle="Dive Info"
+    [cardTitle]="'diveInfo.cardTitle' | translate"
     helpDocument="diveinfo"
     [headerIcon]="icon">
-    <button class="btn btn-sm btn-secondary ms-2" type="button" (click)="sharePlan()" title="Share the dive address">
-      <fa-icon [icon]="iconShare" class="me-2"></fa-icon>Share
+    <button class="btn btn-sm btn-secondary ms-2" type="button" (click)="sharePlan()" title="{{ 'diveInfo.shareTitle' | translate }}">
+      <fa-icon [icon]="iconShare" class="me-2"></fa-icon>{{ 'diveInfo.share' | translate }}
+    </button>
+    <button class="btn btn-sm btn-secondary ms-2" type="button" (click)="sharePlanQrCode()" title="{{ 'diveInfo.shareTitle' | translate }}">
+      <fa-icon [icon]="qrCodeIcon"></fa-icon>
     </button>
   </app-card-header>
 
   <div class="card-body card-minheight">
     <mdb-tabs #tabs>
-      <mdb-tab title="Results">
+      <mdb-tab [title]="'diveInfo.resultsTab' | translate">
         <app-calculating [show]="!dive.calculated"></app-calculating>
         <div class="pb-3">
           <table class="table table-sm">
             <tbody>
               <tr>
-                <td>Total dive time [min]:</td>
+                <td>{{ 'diveInfo.totalDiveTime' | translate }} [{{ 'common.minutes' | translate }}]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
                     <strong id="total-dive-time-value">{{ dive.totalDuration | duration:dive.totalDuration
                     }} </strong>
+                    @if (isRebreather && dive.emergencyAscentEnd > 0) {
+                      (<span id="bailout-dive-time-label">{{ 'diveInfo.bailoutRuntime' | translate }}</span>&ngsp;<strong id="bailout-dive-time-value">{{ dive.emergencyAscentEnd | duration:dive.emergencyAscentEnd }}</strong>)
+                    }
                   }
                 </td>
               </tr>
               <tr>
-                <td>Time to surface [min]:</td>
+                <td>{{ 'diveInfo.timeToSurface' | translate }} [{{ 'common.minutes' | translate }}]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
                     <strong>{{ dive.timeToSurface | number:'1.0-0' }}</strong>
@@ -33,7 +39,7 @@
                 </td>
               </tr>
               <tr>
-                <td>Average depth [{{units.length}}]:</td>
+                <td>{{ 'diveInfo.averageDepth' | translate }} [{{units.length}}]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
                     <strong>{{ averageDepth | number:'1.0-1' }}</strong>
@@ -41,7 +47,7 @@
                 </td>
               </tr>
               <tr>
-                <td>Rock bottom at [min]:</td>
+                <td>{{ 'diveInfo.rockBottomAt' | translate }} [{{ 'common.minutes' | translate }}]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
                     <strong>{{ dive.emergencyAscentStart |
@@ -50,11 +56,11 @@
                 </td>
               </tr>
               <tr>
-                <td>No decompression time [min]:
+                <td>{{ 'diveInfo.noDecoTime' | translate }} [{{ 'common.minutes' | translate }}]:
                   @if (showApply) {
                     <button type="button" class="btn btn-secondary btn-sm ml-2" (click)="applyNdlDuration()"
-                      title="Set dive time to no deco limit"
-                    >Use</button>
+                      title="{{ 'diveInfo.noDecoTimeTitle' | translate }}"
+                    >{{ 'diveInfo.use' | translate }}</button>
                   }
                 </td>
                 <td class="table-active">
@@ -65,11 +71,11 @@
               </tr>
               @if (dive.showMaxBottomTime) {
                 <tr>
-                  <td>Maximum bottom time [min]:
+                  <td>{{ 'diveInfo.maxBottomTime' | translate }} [{{ 'common.minutes' | translate }}]:
                     @if (showApply) {
                       <button type="button" class="btn btn-secondary btn-sm ml-2" (click)="applyMaxDuration()"
-                        title="Set dive time to maximum by consumed gas"
-                      >Use</button>
+                        title="{{ 'diveInfo.maxBottomTimeTitle' | translate }}"
+                      >{{ 'diveInfo.use' | translate }}</button>
                     }
                   </td>
                   <td class="table-active">
@@ -80,7 +86,7 @@
                 </tr>
               }
               <tr>
-                <td>Surface gradient [%]:</td>
+                <td>{{ 'diveInfo.surfaceGradient' | translate }} [%]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
                     <strong>{{ surfaceGradient  | number:'1.0-0' }}</strong>
@@ -88,24 +94,24 @@
                 </td>
               </tr>
               <tr>
-                <td>Offgasing start [min]:</td>
+                <td>{{ 'diveInfo.offgasingStart' | translate }} [{{ 'common.minutes' | translate }}]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
                     <span>
                       <strong>{{ offgasingStartTime | duration:dive.totalDuration }}</strong>
-                      (at {{ offgasingStartDepth | number:'1.0-0' }} {{ units.length }})
+                      ({{ 'diveInfo.at' | translate }} {{ offgasingStartDepth | number:'1.0-0' }} {{ units.length }})
                     </span>
                   }
                 </td>
               </tr>
               @if (showHighestCeiling) {
                   <tr>
-                      <td>Highest ceiling [{{ units.length }}]:</td>
+                      <td>{{ 'diveInfo.highestCeiling' | translate }} [{{ units.length }}]:</td>
                       <td class="table-active">
                           @if (dive.calculated) {
                         <span>
                           <strong>{{ maxCeiling!.depth | number:'1.0-1' }}</strong>
-                          (at {{ maxCeiling!.time | duration:maxCeiling!.time }})
+                          ({{ 'diveInfo.at' | translate }} {{ maxCeiling!.time | duration:maxCeiling!.time }})
                         </span>
                           }
                       </td>
@@ -114,7 +120,7 @@
               @if (isComplex) {
                 <tr>
                   <td>
-                    Highest gas density [{{units.density}}]:<br>
+                    {{ 'diveInfo.highestGasDensity' | translate }} [{{units.density}}]:<br>
                   </td>
                   <td class="table-active">
                     @if (dive.calculated) {
@@ -128,7 +134,7 @@
               }
               @if (dive.needsReturn) {
                 <tr>
-                  <td>Turn time [min]:</td>
+                  <td>{{ 'diveInfo.turnTime' | translate }} [{{ 'common.minutes' | translate }}]:</td>
                   <td class="table-active">
                     @if (dive.calculated) {
                       <strong>{{ dive.turnTime | number:'1.0-0' }}</strong>
@@ -138,7 +144,7 @@
               }
               @if (dive.needsReturn) {
                 <tr>
-                  <td>Turn pressure [{{units.pressure}}]:</td>
+                  <td>{{ 'diveInfo.turnPressure' | translate }} [{{units.pressure}}]:</td>
                   <td class="table-active">
                     @if (dive.calculated) {
                       <strong>{{ dive.turnPressure | number:'1.0-0' }}</strong>
@@ -147,7 +153,7 @@
                 </tr>
               }
               <tr>
-                <td>OTU toxicity [OTU]:</td>
+                <td>{{ 'diveInfo.otuToxicity' | translate }} [OTU]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
                     <strong>{{ dive.otu | number:'1.0-0' }}</strong>
@@ -155,10 +161,10 @@
                 </td>
               </tr>
               <tr>
-                <td>CNS toxicity [%]:</td>
+                <td>{{ 'diveInfo.cnsToxicity' | translate }} [%]:</td>
                 <td class="table-active">
                   @if (dive.calculated) {
-                    <strong>{{cnsText}}</strong>
+                    <strong>{{cnsText | translate}}</strong>
                   }
                 </td>
               </tr>
@@ -168,22 +174,47 @@
       </mdb-tab>
       <mdb-tab>
         <ng-template mdbTabTitle>
-          <span>Consumed</span>
-          @if (dive.notEnoughGas) {
+          <span>{{ 'diveInfo.consumedTab' | translate }}</span>
+          @if (showNotEnoughGas) {
             <fa-icon [icon]="warnIcon" class="ms-2 fa-xl text-danger"></fa-icon>
           }
         </ng-template>
+        <div class="form-check form-switch mt-3">
+          <input type="checkbox" class="form-check-input" id="consumptionInLiters" [checked]="inLiters"
+            (change)="switchInLiters()" mdbCheckbox />
+          <label class="custom-control-label" for="consumptionInLiters">{{ 'diveInfo.inLiters' | translate }}</label>
+        </div>
         <app-calculating [show]="!dive.calculated"></app-calculating>
         @if (dive.showResults) {
-          @for (tank of tanks; track tank) {
-            <app-tankchart [tank]="tank" [showId]="isComplex" [toxicity]="toxicity">
-            </app-tankchart>
+          @if (inLiters) {
+            @for (consumed of dive.consumedGases; track $index) {
+              <app-gaschart [consumed]="consumed"></app-gaschart>
+            }
+          } @else if (isRebreather) {
+            <h6 id="rebreatherTanksTitle" class="mt-3 mb-0">{{ 'diveInfo.rebreatherTanks' | translate }}</h6>
+            @for (tank of rebreatherTanks; track tank; let i = $index) {
+              <app-tankchart [tank]="tank" [showId]="isComplex" [toxicity]="toxicity"
+                [roleLabel]="(isClosedCircuit ? (i === 0 ? 'tanksComplex.diluent' : 'tanksComplex.oxygen') : 'diveInfo.supply') | translate">
+              </app-tankchart>
+            }
+            @if (bailoutTanks.length > 0) {
+              <h6 id="bailoutTanksTitle" class="mt-3 mb-0">{{ 'diveInfo.bailoutTanks' | translate }}</h6>
+              @for (tank of bailoutTanks; track tank) {
+                <app-tankchart [tank]="tank" [showId]="isComplex" [toxicity]="toxicity">
+                </app-tankchart>
+              }
+            }
+          } @else {
+            @for (tank of tanks; track tank) {
+              <app-tankchart [tank]="tank" [showId]="isComplex" [toxicity]="toxicity">
+              </app-tankchart>
+            }
           }
         }
       </mdb-tab>
       <mdb-tab>
         <ng-template mdbTabTitle>
-          <span>Issues</span>
+          <span>{{ 'diveInfo.issuesTab' | translate }}</span>
           @if (dive.hasErrorEvent || dive.hasWarningEvent) {
             <fa-icon [class.text-danger]="dive.hasErrorEvent"
               [class.text-warning]="!dive.hasErrorEvent && dive.hasWarningEvent"

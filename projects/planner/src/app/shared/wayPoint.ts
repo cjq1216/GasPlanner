@@ -25,14 +25,19 @@ export class WayPoint {
     public selected = false;
 
     /** 路径点开始时间，单位：秒 */
+    /** in seconds */
     public startTime = 0;
     /** 路径点结束时间，单位：秒 */
+    /** in seconds */
     public endTime = 0;
     /** 起始深度，单位：米 */
+    /** in meters */
     private _startDepth = 0;
     /** 结束深度，单位：米 */
+    /** in meters */
     private _endDepth = 0;
     /** 游泳速度，单位：米/秒 */
+    /** meters per sec */
     private speed = 0;
 
     /** 路径点期间执行的潜水动作类型 */
@@ -48,6 +53,11 @@ export class WayPoint {
      * @param newDepth 路径点结束深度，单位：米
      * @param previousDepth 路径点起始深度，单位：米（默认为 0）
      */
+    /**
+     * @param duration in seconds
+     * @param newDepth in meters
+     * @param previousDepth in meters
+     */
     private constructor(private units: UnitConversion, public duration: number, newDepth: number, previousDepth: number = 0) {
         this.endTime = Precision.roundTwoDecimals(duration);
         this._endDepth = newDepth;
@@ -61,21 +71,25 @@ export class WayPoint {
     }
 
     /** 获取起始深度（转换为用户偏好单位） */
+    /** in respective units */
     public get startDepth(): number {
         return this.units.fromMeters(this._startDepth);
     }
 
     /** 获取起始深度（米为单位，用于内部计算） */
+    /** in meters */
     public get startDepthMeters(): number {
         return this._startDepth;
     }
 
     /** 获取结束深度（转换为用户偏好单位） */
+    /** in respective units */
     public get endDepth(): number {
         return this.units.fromMeters(this._endDepth);
     }
 
     /** 获取结束深度（米为单位，用于内部计算） */
+    /** in meters */
     public get endDepthMeters(): number {
         return this._endDepth;
     }
@@ -83,6 +97,10 @@ export class WayPoint {
     /** 获取路径点期间的潜水动作类型 */
     public get swimAction(): SwimAction {
         return this.action;
+    }
+
+    public static shiftProfile(wayPoints: WayPoint[], offset: number): WayPoint[] {
+        return wayPoints.map(wayPoint => wayPoint.shift(offset));
     }
 
     /**
@@ -94,13 +112,22 @@ export class WayPoint {
      * @returns 新创建的 WayPoint 实例
      */
     public static fromSegment(units: UnitConversion, segment: Segment, startOffset: number = 0): WayPoint {
-        const duration = segment.duration + startOffset;
-        const newWayPoint = new WayPoint(units, duration, segment.endDepth, segment.startDepth);
+        const newWayPoint = new WayPoint(units, segment.duration, segment.endDepth, segment.startDepth);
         newWayPoint.startTime = startOffset;
+        newWayPoint.endTime = Precision.roundTwoDecimals(startOffset + segment.duration);
         const gasName = GasNames.nameFor(segment.gas.fO2, segment.gas.fHe);
         newWayPoint._gasName = gasName;
         newWayPoint.speed = segment.speed;
         return newWayPoint;
+    }
+
+    public shift(offset: number): WayPoint {
+        const copy =  new WayPoint(this.units, this.duration, this.endDepthMeters, this.startDepthMeters);
+        copy.startTime = this.startTime + offset;
+        copy.endTime = this.endTime + offset;
+        copy._gasName = this.gasName;
+        copy.speed = this.speed;
+        return copy;
     }
 
     /**

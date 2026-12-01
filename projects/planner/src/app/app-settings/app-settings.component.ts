@@ -2,7 +2,7 @@ import { ChangeDetectorRef, Component, OnInit } from '@angular/core';
 import {
     NonNullableFormBuilder, FormGroup, Validators, FormControl, ReactiveFormsModule
 } from '@angular/forms';
-import { DecimalPipe, Location } from '@angular/common';
+import { Location } from '@angular/common';
 import { faFlag } from '@fortawesome/free-regular-svg-icons';
 import { faUserCog } from '@fortawesome/free-solid-svg-icons';
 import { SettingsNormalizationService } from '../shared/settings-normalization.service';
@@ -14,30 +14,24 @@ import { ValidatorGroups } from '../shared/ValidatorGroups';
 import { Precision } from 'scuba-physics';
 import { ReloadDispatcher } from '../shared/reloadDispatcher';
 import { ViewState } from '../shared/views.model';
-import { KnownViews, ViewStates } from '../shared/viewStates';
-import { PreferencesStore } from '../shared/preferencesStore';
-import { Preferences } from '../shared/preferences';
-import { ViewSwitchService } from '../shared/viewSwitchService';
+import { KnownViews } from '../shared/viewStates';
 import { CardHeaderComponent } from '../card-header/card-header.component';
 import { MdbCheckboxModule } from 'mdb-angular-ui-kit/checkbox';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
+import { TranslatePipe } from '@ngx-translate/core';
+import { LanguageDropdownComponent } from '../language-dropdown/language-dropdown.component';
 
 @Component({
     selector: 'app-app-settings',
     templateUrl: './app-settings.component.html',
     styleUrls: ['./app-settings.component.scss'],
     imports: [
-    ReactiveFormsModule,
-    CardHeaderComponent,
-    MdbCheckboxModule,
-    MdbFormsModule
-],
-    providers: [
-        DecimalPipe, InputControls, ValidatorGroups,
-        SettingsNormalizationService, ApplicationSettingsService,
-        SubViewStorage, ViewStates,
-        PreferencesStore, Preferences,
-        ViewSwitchService
+        ReactiveFormsModule,
+        CardHeaderComponent,
+        MdbCheckboxModule,
+        MdbFormsModule,
+        TranslatePipe,
+        LanguageDropdownComponent
     ]
 })
 export class AppSettingsComponent implements OnInit {
@@ -64,7 +58,6 @@ export class AppSettingsComponent implements OnInit {
         private viewStates: SubViewStorage,
         private formBuilder: NonNullableFormBuilder,
         private cd: ChangeDetectorRef,
-        private inputs: InputControls,
         private validators: ValidatorGroups,
         public location: Location) {
         this.loadState();
@@ -77,17 +70,17 @@ export class AppSettingsComponent implements OnInit {
 
     public get maxDensityInvalid(): boolean {
         const control = this.settingsForm.controls.maxDensity;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get primaryTankReserveInvalid(): boolean {
         const control = this.settingsForm.controls.primaryTankReserve;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get stageTankReserveInvalid(): boolean {
         const control = this.settingsForm.controls.stageTankReserve;
-        return this.inputs.controlInValid(control);
+        return InputControls.isControlInvalid(control);
     }
 
     public get densityStep(): number {

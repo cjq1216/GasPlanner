@@ -11,6 +11,7 @@ import { DiveSchedules } from './dive.schedules';
 import { ViewStates } from './viewStates';
 import { ReloadDispatcher } from './reloadDispatcher';
 import { ApplicationSettingsService } from './ApplicationSettings';
+import { provideTestTranslate } from '../../testing/translate-testing.helpers';
 
 describe('SettingsNormalizationService', () => {
     let service: SettingsNormalizationService;
@@ -29,6 +30,7 @@ describe('SettingsNormalizationService', () => {
         TestBed.configureTestingModule({
             declarations: [],
             providers: [
+                provideTestTranslate(),
                 RouterTestingModule, UnitConversion,
                 SettingsNormalizationService, ReloadDispatcher,
                 ViewStates, DiveSchedules,
@@ -45,6 +47,78 @@ describe('SettingsNormalizationService', () => {
         optionsService = firstDive.optionsService;
         depths = firstDive.depths;
         tankService = firstDive.tanksService;
+    });
+
+    describe('Rebreather', () => {
+        it('Injection ratio is normalized', () => {
+            optionsService.injectionRatio = 50;
+            service.apply();
+            expect(optionsService.injectionRatio).toBe(20);
+        });
+
+        it('Metabolic O2 is normalized', () => {
+            optionsService.metabolicO2 = 10;
+            service.apply();
+            expect(optionsService.metabolicO2).toBe(4);
+        });
+
+        it('Target ppO2 is normalized', () => {
+            optionsService.setpoint = 2;
+            service.apply();
+            expect(optionsService.setpoint).toBe(1.6);
+        });
+
+        it('Oxygen flow is normalized', () => {
+            optionsService.o2Flow = 0.1;
+            service.apply();
+            expect(optionsService.o2Flow).toBe(0.3);
+        });
+
+        it('eCCR setpoints are normalized', () => {
+            optionsService.descentSetpoint = 0.1;
+            optionsService.bottomSetpoint = 2;
+            optionsService.decoSetpoint = 1.666;
+            service.apply();
+            expect(optionsService.descentSetpoint).toBe(0.4);
+            expect(optionsService.bottomSetpoint).toBe(1.6);
+            expect(optionsService.decoSetpoint).toBe(1.6);
+        });
+
+        it('eCCR switch depth is normalized', () => {
+            optionsService.setpointSwitchDepth = 40;
+            service.apply();
+            expect(optionsService.setpointSwitchDepth).toBe(30);
+        });
+
+        it('Loop volume is normalized', () => {
+            optionsService.loopVolume = 50;
+            service.apply();
+            expect(optionsService.loopVolume).toBe(10);
+        });
+
+        describe('Imperial units', () => {
+            beforeEach(() => {
+                TestBed.inject(UnitConversion).imperialUnits = true;
+            });
+
+            it('Oxygen flow is normalized', () => {
+                optionsService.o2Flow = 1;
+                service.apply();
+                expect(optionsService.o2Flow).toBeCloseTo(0.106, 6);
+            });
+
+            it('eCCR switch depth in feet is normalized', () => {
+                optionsService.setpointSwitchDepth = 5;
+                service.apply();
+                expect(optionsService.setpointSwitchDepth).toBeCloseTo(10, 6);
+            });
+
+            it('Loop volume is normalized', () => {
+                optionsService.loopVolume = 0.01;
+                service.apply();
+                expect(optionsService.loopVolume).toBeCloseTo(0.07, 6);
+            });
+        });
     });
 
     describe('Diver', () => {

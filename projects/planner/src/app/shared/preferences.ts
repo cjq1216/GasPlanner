@@ -13,6 +13,7 @@ import { DiveSchedule, DiveSchedules } from './dive.schedules';
 import { DashBoardViewState } from './views.model';
 import { ApplicationSettingsService } from './ApplicationSettings';
 import { QuizService } from './learn/quiz.service';
+import { LanguageService } from './language.service';
 
 @Injectable()
 export class Preferences {
@@ -22,7 +23,8 @@ export class Preferences {
         private schedules: DiveSchedules,
         private appSettings: ApplicationSettingsService,
         private viewStates: ViewStates,
-        private quizService: QuizService
+        private quizService: QuizService,
+        private languages: LanguageService
     ) { }
 
     /**
@@ -66,7 +68,7 @@ export class Preferences {
 
         this.applyLoaded(loaded);
         this.viewStates.loadFrom(loaded.states);
-        const mainView: DashBoardViewState | null = this.viewStates.get(KnownViews.dashboard);
+        const mainView = this.viewStates.get<DashBoardViewState>(KnownViews.dashboard);
 
         if(mainView) {
             this.schedules.setSelectedIndex(mainView.selectedDiveIndex);
@@ -113,6 +115,25 @@ export class Preferences {
     }
 
     /**
+     * 将潜水计划序列化为 DiveDto
+     * 执行完整序列化：选项、潜水员信息、气瓶、深度段
+     * 仅当潜水为重复潜水时才包含水面间隔
+     * @param dive 潜水计划对象
+     * @returns 潜水计划 DTO 对象
+     */
+    public toDiveFrom(dive: DiveSchedule): DiveDto {
+        // 仅重复潜水才有水面间隔
+        const surfaceInterval = dive.isRepetitive ? dive.surfaceInterval : undefined;
+        return {
+            options: DtoSerialization.fromOptions(dive.optionsService.getOptions()),
+            diver: DtoSerialization.fromDiver(dive.optionsService.getDiver()),
+            tanks: DtoSerialization.fromTanks(dive.tanksService.tanks),
+            plan: DtoSerialization.fromSegments(dive.depths.segments),
+            surfaceInterval: surfaceInterval
+        };
+    }
+
+    /**
      * 应用已加载的偏好设置（不包括测验会话）
      * 注意：必须首先应用单位设置，以防止加载无效值
      * @param loaded 包含应用偏好设置的 DTO 对象
@@ -120,11 +141,14 @@ export class Preferences {
     private applyLoaded(loaded: AppPreferencesDto): void {
         // first apply units to prevent loading of invalid values
         this.units.imperialUnits = loaded.options.imperialUnits;
+        this.languages.setLanguage(loaded.options.language);
         this.applyDives(loaded.dives);
         this.appSettings.loadFrom(loaded.options);
 
         // now we are able to switch the view
         this.viewSwitch.isComplex = loaded.options.isComplex;
+        this.viewSwitch.consumptionInLiters = loaded.options.consumptionInLiters;
+        this.viewSwitch.showBailoutProfile = loaded.options.showBailoutProfile ?? false;
         // not using normalization to fix values here, because expecting they are valid
     }
 
@@ -172,7 +196,9 @@ export class Preferences {
         return {
             imperialUnits: this.units.imperialUnits,
             isComplex: this.viewSwitch.isComplex,
-            language: 'en',
+            consumptionInLiters: this.viewSwitch.consumptionInLiters,
+            showBailoutProfile: this.viewSwitch.showBailoutProfile,
+            language: this.languages.currentCode,
             maxDensity: settings.maxGasDensity,
             primaryTankReserve: settings.primaryTankReserve,
             stageTankReserve: settings.stageTankReserve,
@@ -180,25 +206,6 @@ export class Preferences {
             densityIgnored: settings.densityIgnored,
             noDecoIgnored: settings.noDecoIgnored,
             missingAirBreakIgnored: settings.missingAirBreakIgnored
-        };
-    }
-
-    /**
-     * 将潜水计划序列化为 DiveDto
-     * 执行完整序列化：选项、潜水员信息、气瓶、深度段
-     * 仅当潜水为重复潜水时才包含水面间隔
-     * @param dive 潜水计划对象
-     * @returns 潜水计划 DTO 对象
-     */
-    public toDiveFrom(dive: DiveSchedule): DiveDto {
-        // 仅重复潜水才有水面间隔
-        const surfaceInterval = dive.isRepetitive ? dive.surfaceInterval : undefined;
-        return {
-            options: DtoSerialization.fromOptions(dive.optionsService.getOptions()),
-            diver: DtoSerialization.fromDiver(dive.optionsService.getDiver()),
-            tanks: DtoSerialization.fromTanks(dive.tanksService.tanks as ITankBound[]),
-            plan: DtoSerialization.fromSegments(dive.depths.segments),
-            surfaceInterval: surfaceInterval
         };
     }
 

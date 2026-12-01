@@ -1,5 +1,7 @@
-import { Injectable } from '@angular/core';
-import { DefaultValues, Precision, GasNames, Tank, Tanks } from 'scuba-physics';
+import { Injectable, signal } from '@angular/core';
+import {
+    CircuitType, DefaultValues, Precision, GasNames, RebreatherTanks, StandardGases, Tank, Tanks
+} from 'scuba-physics';
 import { TankBound } from './models';
 import { ConsumedDto } from './serialization.model';
 import { UnitConversion } from './UnitConversion';
@@ -13,7 +15,8 @@ import { ReloadDispatcher } from './reloadDispatcher';
 @Injectable()
 export class TanksService {
     /** 气瓶列表 */
-    private _tanks: TankBound[] = [];
+    // tanks are added and removed by other components than the ones showing them
+    private readonly _tanks = signal<TankBound[]>([]);
 
     constructor(private units: UnitConversion, private dispatcher: ReloadDispatcher) {
         const defaultTanks = this.units.defaults.tanks;
@@ -34,15 +37,26 @@ export class TanksService {
      * 返回副本以防止外部直接修改内部状态
      */
     public get tanks(): TankBound[] {
-        return this._tanks.slice();
+        return this._tanks().slice();
     }
 
     /**
      * 获取第一个气瓶
      * 仅用于休闲潜水场景，假设第一个气瓶是主要使用的气瓶
      */
+    /** only for recreational diver use case */
     public get firstTank(): TankBound {
-        return this._tanks[0];
+        return this._tanks()[0];
+    }
+
+    /** Closed circuit rebreather diluent */
+    public get diluentTank(): TankBound | undefined {
+        return this._tanks()[0];
+    }
+
+    /** Closed circuit rebreather oxygen */
+    public get oxygenTank(): TankBound | undefined {
+        return this._tanks()[RebreatherTanks.oxygenIndex];
     }
 
     /**
@@ -50,7 +64,7 @@ export class TanksService {
      * 用于区分单气瓶和多气瓶潜水场景
      */
     public get singleTank(): boolean {
-        return this._tanks.length === 1;
+        return this._tanks().length === 1;
     }
 
     /**
@@ -66,7 +80,7 @@ export class TanksService {
      * 用于与 scuba-physics 库进行数据交互
      */
     public get tankData(): Tank[] {
-        return _(this._tanks).map(bt => bt.tank)
+        return _(this._tanks()).map(bt => bt.algorithmTank)
             .value();
     }
 
@@ -86,9 +100,42 @@ export class TanksService {
      * @param tank 要移除的气瓶绑定对象
      */
     public removeTank(tank: TankBound): void {
-        this._tanks = this._tanks.filter(g => g !== tank);
+        this._tanks.set(this._tanks().filter(g => g !== tank));
         this.renumberIds();
-        this.dispatcher.sendTanksRemoved(tank.tank);
+        this.dispatcher.sendTanksRemoved(tank.algorithmTank);
+    }
+
+    /** Closed circuit rebreathers need the diluent and oxygen tanks, they can't be removed */
+    public canRemove(tank: TankBound, circuit: CircuitType): boolean {
+        if (circuit !== CircuitType.mccr && circuit !== CircuitType.eccr) {
+            return true;
+        }
+
+        return this._tanks().indexOf(tank) > RebreatherTanks.oxygenIndex;
+    }
+
+    /**
+     * Ensures the second tank is oxygen without overwriting any existing tank.
+     * Existing oxygen tank is moved to the second position, otherwise new oxygen tank is inserted.
+     */
+    public prepareForClosedCircuit(): void {
+        const tanks = this._tanks().slice();
+        const oxygenIndex = RebreatherTanks.oxygenIndex;
+
+        if (!this.isOxygen(tanks[oxygenIndex])) {
+            const foundIndex = tanks.findIndex(t => this.isOxygen(t));
+            const oxygen = foundIndex >= 0 ? tanks.splice(foundIndex, 1)[0] : this.createOxygen();
+
+            if (tanks.length === 0) {
+                tanks.push(this.createDiluent());
+            }
+
+            tanks.splice(oxygenIndex, 0, oxygen);
+        }
+
+        this._tanks.set(tanks);
+        this.renumberIds();
+        this.dispatcher.sendTanksReloaded(this);
     }
 
     /**
@@ -104,7 +151,7 @@ export class TanksService {
                 this.addTankFor(newTanks, tank);
             }
 
-            this._tanks = newTanks;
+            this._tanks.set(newTanks);
         }
 
         this.dispatcher.sendTanksReloaded(this);
@@ -116,12 +163,13 @@ export class TanksService {
      * @param tanks 包含消耗数据的 DTO 数组
      */
     public copyTanksConsumption(tanks: ConsumedDto[]) {
-        for (let index = 0; index < this.tanks.length; index++) {
-            const source = tanks[index];
-            const target = this.tanks[index];
-            target.tank.consumed = source.consumed;
-            target.tank.reserve = source.reserve;
-        }
+        this._tanks().forEach(target => {
+            const source = tanks.find(t => t.id === target.id);
+
+            if (source) {
+                target.assignConsumption(source.consumedVolume, source.reserveVolume);
+            }
+        });
     }
 
     /**
@@ -136,15 +184,15 @@ export class TanksService {
     }
 
     /**
-     * 重置为简单模式（单气瓶空气潜水）
-     * 保留第一个气瓶，并将高氧气体重置为标准空气
+     * 重置为简单模式（单气瓶潜水）
+     * 保留第一个气瓶；如果含氦，将气体重置为标准空气
      * 用于切换回休闲潜水场景
      */
     public resetToSimple(): void {
-        this._tanks = this._tanks.slice(0, 1);
+        this._tanks.set(this._tanks().slice(0, 1));
 
         if (this.firstTank.he > 0) {
-            this.firstTank.tank.assignStandardGas(GasNames.airName);
+            this.firstTank.assignStandardGas(GasNames.airName);
         }
     }
 
@@ -154,7 +202,35 @@ export class TanksService {
      * @returns 匹配的 TankBound 或 undefined
      */
     public firstBy(tank: Tank): TankBound | undefined {
-        return _(this._tanks).find(t => t.tank === tank);
+        return _(this._tanks()).find(t => t.tank === tank);
+    }
+
+    private isOxygen(bound: TankBound | undefined): boolean {
+        return !!bound && bound.tank.gas.compositionEquals(StandardGases.oxygen);
+    }
+
+    /** Small rebreather oxygen cylinder 3 L/200 bar */
+    /** Rebreather oxygen cylinder from the template in current units, filled to its working pressure if defined */
+    private createOxygen(): TankBound {
+        const template = this.units.defaults.tanks.rebreatherOxygen;
+        const bound = new TankBound(Tank.createDefault(), this.units);
+        bound.workingPressure = template.workingPressure;
+        bound.size = template.size;
+        bound.o2 = 100;
+
+        if (template.workingPressure > 0) {
+            bound.startPressure = template.workingPressure;
+        }
+
+        return bound;
+    }
+
+    private createDiluent(): TankBound {
+        const defaultTanks = this.units.defaults.tanks;
+        const bound = new TankBound(Tank.createDefault(), this.units);
+        bound.workingPressure = defaultTanks.primary.workingPressure;
+        bound.size = defaultTanks.primary.size;
+        return bound;
     }
 
     /**
@@ -163,11 +239,14 @@ export class TanksService {
      * @param size 气瓶尺寸（单位由 units 服务决定）
      * @param workingPressure 工作压力（单位由 units 服务决定）
      */
+    /** both arguments in respective units */
     private addTankBy(size: number, workingPressure: number): void {
         const tank = Tank.createDefault();
-        const bound = this.addTankFor(this._tanks, tank);
+        const tanks = this._tanks().slice();
+        const bound = this.addTankFor(tanks, tank);
         bound.workingPressure = workingPressure;
         bound.size = size;
+        this._tanks.set(tanks);
     }
 
     /**
@@ -189,8 +268,8 @@ export class TanksService {
      * 确保 ID 连续且从 1 开始，用于移除气瓶后保持编号连续
      */
     private renumberIds(): void {
-        for (let index = 0; index < this._tanks.length; index++) {
-            const current = this._tanks[index];
+        for (let index = 0; index < this._tanks().length; index++) {
+            const current = this._tanks()[index];
             current.id = index + 1;
         }
     }

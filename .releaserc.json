@@ -1,4 +1,5 @@
 {
+    "repositoryUrl": "https://github.com/jirkapok/GasPlanner.git",
     "branches": ["master"],
     "plugins": [
         ["@semantic-release/commit-analyzer", {
@@ -33,7 +34,7 @@
                     "package-lock.json",
                     "doc/CHANGELOG.md",
                     "projects/scuba-physics/package.json",
-                    "projects/planner/src/manifest.webmanifest"
+                    "projects/planner/src/manifest*.webmanifest"
                 ],
                 "message": "chore(release): ${nextRelease.version}\n\n${nextRelease.notes}"
             }

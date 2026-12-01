@@ -1,3 +1,5 @@
+import { MockInstance } from 'vitest';
+import { computed } from '@angular/core';
 import { UnitConversion } from './UnitConversion';
 import { TanksService } from './tanks.service';
 import { DepthsService } from './depths.service';
@@ -6,7 +8,7 @@ import { OptionsService } from './options.service';
 import { DiveResults } from './diveresults';
 import { ReloadDispatcher } from './reloadDispatcher';
 import { DiveSchedules } from './dive.schedules';
-import { HighestDensity } from "scuba-physics";
+import { HighestDensity } from 'scuba-physics';
 
 describe('Depths service', () => {
     let depthService: DepthsService;
@@ -48,7 +50,7 @@ describe('Depths service', () => {
         const expectedNdl = 12;
         beforeEach(() => {
             const diveResults = TestBed.inject(DiveResults);
-            diveResults.updateDiveInfo(expectedNdl, false, 0,0,0,0,0,0,0, HighestDensity.createDefault(), [], [], []);
+            diveResults.updateDiveInfo(expectedNdl, false, 0,0,0,0,0,0,0, HighestDensity.createDefault(), [], [], [], 0, [], []);
             diveResults.updateConsumption(expectedDuration, 0,0,0,0, false, false, []);
         });
 
@@ -62,6 +64,28 @@ describe('Depths service', () => {
                 depthService.applyNdlDuration();
                 expect(depthService.planDuration).toBe(expectedNdl);
             });
+        });
+    });
+
+    describe('Tracking', () => {
+        it('tracks planned depth', () => {
+            const tracked = computed(() => depthService.plannedDepth);
+            expect(tracked()).toBe(30);
+
+            depthService.plannedDepth = 40;
+
+            expect(tracked()).toBe(40);
+        });
+
+        it('tracks level edited in place', () => {
+            depthService.addSegment();
+            const tracked = computed(() => depthService.levels[1].endDepth);
+            tracked();
+
+            depthService.levels[1].endDepth = 25;
+            depthService.levelChanged();
+
+            expect(tracked()).toBe(25);
         });
     });
 
@@ -110,10 +134,51 @@ describe('Depths service', () => {
             const secondTank = tanksService.tanks[1];
             depthService.addSegment();
             const lastSegment = depthService.segments[1];
-            lastSegment.tank = secondTank.tank;
+            lastSegment.tank = secondTank.algorithmTank;
             tanksService.removeTank(secondTank);
 
             expect(lastSegment.tank).toEqual(tanksService.firstTank.tank);
+        });
+    });
+
+    describe('Extend deepest segment', () => {
+        let originalBottomTime: number;
+        let reloadedSpy: MockInstance<(source: DepthsService) => void>;
+
+        beforeEach(() => {
+            originalBottomTime = depthService.segments[1].duration;
+            const dispatcher = TestBed.inject(ReloadDispatcher);
+            reloadedSpy = vi.spyOn(dispatcher, 'sendDepthsReloaded');
+        });
+
+        it('Depth adds 5 m to the deepest segment only', () => {
+            depthService.extendDeepestDepth();
+            expect(depthService.plannedDepthMeters).toBe(35);
+            expect(depthService.segments[1].duration).toBe(originalBottomTime);
+            expect(depthService.levels[1].endDepth).toBe(35);
+        });
+
+        it('Duration adds 5 minutes to the deepest segment only', () => {
+            depthService.extendDeepestDuration();
+            expect(depthService.plannedDepthMeters).toBe(30);
+            expect(depthService.segments[1].duration).toBe(originalBottomTime + 300);
+        });
+
+        it('Depth and duration adds 5 m and 5 minutes to the deepest segment', () => {
+            depthService.extendDeepestDepthAndDuration();
+            expect(depthService.plannedDepthMeters).toBe(35);
+            expect(depthService.segments[1].duration).toBe(originalBottomTime + 300);
+        });
+
+        it('Depth adds 15 ft in imperial units', () => {
+            TestBed.inject(UnitConversion).imperialUnits = true;
+            depthService.extendDeepestDepth();
+            expect(depthService.plannedDepthMeters).toBeCloseTo(30 + 4.572, 6);
+        });
+
+        it('Notifies depths reloaded', () => {
+            depthService.extendDeepestDuration();
+            expect(reloadedSpy).toHaveBeenCalledWith(depthService);
         });
     });
 

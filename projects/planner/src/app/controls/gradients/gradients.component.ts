@@ -7,12 +7,13 @@ import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { NgClass } from '@angular/common';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { MdbDropdownModule } from 'mdb-angular-ui-kit/dropdown';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-gradients',
     templateUrl: './gradients.component.html',
     styleUrls: ['./gradients.component.scss'],
-    imports: [ReactiveFormsModule, NgClass, MdbFormsModule, MdbDropdownModule]
+    imports: [ReactiveFormsModule, NgClass, MdbFormsModule, MdbDropdownModule, TranslatePipe]
 })
 export class GradientsComponent implements OnInit {
     @Input() public showTitle = false;
@@ -26,7 +27,6 @@ export class GradientsComponent implements OnInit {
     public standards = new StandardGradientsService();
 
     constructor(private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
         private validators: ValidatorGroups) { }
 
     public get conservatism(): string {
@@ -35,12 +35,12 @@ export class GradientsComponent implements OnInit {
 
     public get gfLowInvalid(): boolean {
         const gfLowField = this.gfForm.controls.gfLow;
-        return this.inputs.controlInValid(gfLowField);
+        return InputControls.isControlInvalid(gfLowField);
     }
 
     public get gfHighInvalid(): boolean {
         const gfHighField = this.gfForm.controls.gfHigh;
-        return this.inputs.controlInValid(gfHighField);
+        return InputControls.isControlInvalid(gfHighField);
     }
 
     public gfHighChanged(): void {

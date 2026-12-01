@@ -2,6 +2,10 @@ import { Injectable } from '@angular/core';
 import { Validators, ValidatorFn, AbstractControl, ValidationErrors, FormControl } from '@angular/forms';
 import { RangeConstants, UnitConversion } from './UnitConversion';
 import { DateFormats } from './formaters';
+import { SchemaPath, validate } from '@angular/forms/signals';
+
+/** Arrow function wrapper, because passing the static method reference breaks the unbound-method lint rule */
+const required: ValidatorFn = (control: AbstractControl): ValidationErrors | null => Validators.required(control);
 
 @Injectable()
 export class ValidatorGroups {
@@ -25,6 +29,30 @@ export class ValidatorGroups {
 
     public get ppO2(): ValidatorFn[] {
         return this.rangeFor(this.ranges.ppO2);
+    }
+
+    public get injectionRatio(): ValidatorFn[] {
+        return this.rangeFor(this.ranges.injectionRatio);
+    }
+
+    public get metabolicO2(): ValidatorFn[] {
+        return this.rangeFor(this.ranges.metabolicO2);
+    }
+
+    public get setpoint(): ValidatorFn[] {
+        return this.rangeFor(this.ranges.setpoint);
+    }
+
+    public get o2Flow(): ValidatorFn[] {
+        return this.rangeFor(this.ranges.o2Flow);
+    }
+
+    public get loopVolume(): ValidatorFn[] {
+        return this.rangeFor(this.ranges.loopVolume);
+    }
+
+    public get setpointSwitchDepth(): ValidatorFn[] {
+        return this.rangeFor(this.ranges.setpointSwitchDepth);
     }
 
     public get depth(): ValidatorFn[] {
@@ -68,7 +96,7 @@ export class ValidatorGroups {
     }
 
     public get decoStopDistance(): ValidatorFn[] {
-    return this.rangeFor(this.ranges.decoStopDistance);
+        return this.rangeFor(this.ranges.decoStopDistance);
     }
 
     /** Duration in minutes 1-100 */
@@ -82,17 +110,17 @@ export class ValidatorGroups {
 
     // dynamic validation
     public get diverRmv(): ValidatorFn[] {
-        return [Validators.required, this.validateMinRmv, this.validateMaxRmv];
+        return [required, this.validateMinRmv(), this.validateMaxRmv()];
     }
 
     // dynamic validation
     public get maxDensity(): ValidatorFn[] {
-        return [Validators.required, this.validateMinDensity, this.validateMaxDensity];
+        return [required, this.validateMinDensity(), this.validateMaxDensity()];
     }
 
     // dynamic validation
     public get tankPressure(): ValidatorFn[] {
-        return [Validators.required, this.validateMinPressure, this.validateMaxPressure];
+        return [required, this.validateMinPressure(), this.validateMaxPressure()];
     }
 
     private get ranges(): RangeConstants {
@@ -100,7 +128,7 @@ export class ValidatorGroups {
     }
 
     public rangeFor(range: [number, number]): ValidatorFn[] {
-        return [Validators.required, Validators.min(range[0]), Validators.max(range[1])];
+        return [required, Validators.min(range[0]), Validators.max(range[1])];
     }
 
     public surfaceInterval(): ValidatorFn {
@@ -116,6 +144,32 @@ export class ValidatorGroups {
             }
 
             return null;
+        };
+    }
+
+    /** Has to be 0-24 hours */
+    public restInterval(path: SchemaPath<string>): void {
+        validate(path, ({ value }) => {
+            const parsed = DateFormats.parseToShortTime(value());
+            const twentyFourHours = 60 * 60 * 24;
+
+            if (typeof parsed !== 'number' || parsed < 0 || parsed > twentyFourHours) {
+                return { kind: 'restInterval' };
+            }
+
+            return null;
+        });
+    }
+
+    /**
+     * Form group validator: eCCR descent setpoint can't be higher than the bottom setpoint.
+     * Sets the descentAboveBottom error on the group.
+     */
+    public descentNotAboveBottom(descentControl: string, bottomControl: string): ValidatorFn {
+        return (group: AbstractControl): ValidationErrors | null => {
+            const descent = Number(group.get(descentControl)?.value);
+            const bottom = Number(group.get(bottomControl)?.value);
+            return descent > bottom ? { descentAboveBottom: true } : null;
         };
     }
 

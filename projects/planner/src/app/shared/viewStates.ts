@@ -17,6 +17,7 @@ export class KnownViews {
     public static readonly blender = 'blender';
     public static readonly help = 'help';
     public static readonly learn = 'learn';
+    public static readonly simulator = 'simulator';
 }
 
 @Injectable()
@@ -45,12 +46,13 @@ export class ViewStates {
     }
 
     /**
-     * Returns view state only once, after first usage it returns null
      * @param id case sensitive id as view key
+     * @returns ViewState object identified by id,
+     * if there is no such state, returns undefined
      */
-    public get<TView extends ViewState>(id: string): TView | null {
+    public get<TView extends ViewState>(id: string): TView | undefined {
         const current = this.states.get(id);
-        return current as TView;
+        return current as TView | undefined;
     }
 
     public set<TView extends ViewState>(view: TView): void {

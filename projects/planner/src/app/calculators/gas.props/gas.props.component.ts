@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
-import { Location, DecimalPipe } from '@angular/common';
+import { Location } from '@angular/common';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 import { faFileLines, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
 import { NonNullableFormBuilder, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Tank, Precision } from 'scuba-physics';
@@ -17,6 +18,7 @@ import { OxygenDropDownComponent } from '../../controls/oxygen-dropdown/oxygen-d
 import { PpO2Component } from '../../controls/pp-o2/pp-o2.component';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
+import { TranslatePipe } from '@ngx-translate/core';
 
 interface GasForm {
     o2: FormControl<number>;
@@ -30,7 +32,8 @@ interface GasForm {
     selector: 'app-gas-props-calc',
     templateUrl: './gas.props.component.html',
     styleUrls: ['./gas.props.component.scss'],
-    imports: [CardHeaderComponent, ReactiveFormsModule, OxygenDropDownComponent, PpO2Component, MdbFormsModule, FaIconComponent, DecimalPipe]
+    imports: [CardHeaderComponent, ReactiveFormsModule, OxygenDropDownComponent, PpO2Component, MdbFormsModule, FaIconComponent,
+        LocaleNumberPipe, TranslatePipe]
 })
 export class GasPropertiesCalcComponent implements OnInit {
     public calcIcon = faFileLines;
@@ -42,7 +45,6 @@ export class GasPropertiesCalcComponent implements OnInit {
     constructor(
         private fb: NonNullableFormBuilder,
         private validators: ValidatorGroups,
-        private inputs: InputControls,
         public units: UnitConversion,
         public location: Location,
         settings: ApplicationSettingsService,
@@ -63,17 +65,17 @@ export class GasPropertiesCalcComponent implements OnInit {
 
     public get gasHeInvalid(): boolean {
         const heControl = this.gasForm.controls.he;
-        return this.inputs.controlInValid(heControl);
+        return InputControls.isControlInvalid(heControl);
     }
 
     public get depthInvalid(): boolean {
         const depthControl = this.gasForm.controls.depth;
-        return this.inputs.controlInValid(depthControl);
+        return InputControls.isControlInvalid(depthControl);
     }
 
     public get narcoticDepthInvalid(): boolean {
         const mndLimitControl = this.gasForm.controls.mndLimit;
-        return this.inputs.controlInValid(mndLimitControl);
+        return InputControls.isControlInvalid(mndLimitControl);
     }
 
     public get nitrogen(): number {
@@ -133,7 +135,7 @@ export class GasPropertiesCalcComponent implements OnInit {
     }
 
     private loadState(): void {
-        let state: GasViewState = this.viewStates.loadView(KnownViews.gas);
+        let state = this.viewStates.loadView<GasViewState>(KnownViews.gas);
 
         if (!state) {
             state = this.createState();

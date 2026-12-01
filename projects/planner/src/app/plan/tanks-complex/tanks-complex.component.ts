@@ -1,6 +1,10 @@
-import { Component, Input, OnInit } from '@angular/core';
-import { faBatteryHalf, faPlus, faMinus } from '@fortawesome/free-solid-svg-icons';
-import { Precision, TankTemplate, GasToxicity } from 'scuba-physics';
+import { Component, Input, OnInit, ChangeDetectorRef } from '@angular/core';
+import { MdbDropdownModule } from 'mdb-angular-ui-kit/dropdown';
+import { faBatteryHalf, faPlus, faMinus, faExclamationTriangle } from '@fortawesome/free-solid-svg-icons';
+import { Precision, TankTemplate, GasToxicity, CircuitType, RebreatherTanks } from 'scuba-physics';
+import { PscrOptionsComponent } from '../pscr-options/pscr-options.component';
+import { MccrOptionsComponent } from '../mccr-options/mccr-options.component';
+import { EccrOptionsComponent } from '../eccr-options/eccr-options.component';
 import { takeUntil } from 'rxjs';
 import { FormArray, NonNullableFormBuilder, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { RangeConstants, UnitConversion } from '../../shared/UnitConversion';
@@ -11,13 +15,16 @@ import { TankBound } from '../../shared/models';
 import { TanksService } from '../../shared/tanks.service';
 import { ReloadDispatcher } from '../../shared/reloadDispatcher';
 import { DiveSchedules } from '../../shared/dive.schedules';
+import { OptionsService } from '../../shared/options.service';
 import { CardHeaderComponent } from '../../card-header/card-header.component';
 import { MdbAccordionModule } from 'mdb-angular-ui-kit/accordion';
-import { DecimalPipe } from '@angular/common';
+
 import { FaIconComponent } from '@fortawesome/angular-fontawesome';
 import { TankSizeComponent } from '../../controls/tank.size/tank.size.component';
 import { OxygenDropDownComponent } from '../../controls/oxygen-dropdown/oxygen-dropdown.component';
 import { GaslabelComponent } from '../../controls/gaslabel/gaslabel.component';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
+import { TranslatePipe } from '@ngx-translate/core';
 
 interface TankRow {
     tankSize: FormControl<number>;
@@ -36,30 +43,38 @@ interface TanksForm {
     templateUrl: './tanks-complex.component.html',
     styleUrls: ['./tanks-complex.component.scss'],
     imports: [
-    ReactiveFormsModule,
-    CardHeaderComponent,
-    MdbAccordionModule,
-    FaIconComponent,
-    TankSizeComponent,
-    OxygenDropDownComponent,
-    GaslabelComponent,
-    DecimalPipe
-],
+        ReactiveFormsModule,
+        CardHeaderComponent,
+        MdbAccordionModule,
+        FaIconComponent,
+        TankSizeComponent,
+        OxygenDropDownComponent,
+        GaslabelComponent,
+        LocaleNumberPipe,
+        TranslatePipe,
+        MdbDropdownModule,
+        PscrOptionsComponent,
+        MccrOptionsComponent,
+        EccrOptionsComponent
+    ],
 })
 export class TanksComplexComponent extends Streamed implements OnInit {
     @Input() public rootForm!: FormGroup;
     public icon = faBatteryHalf;
+    public errorIcon = faExclamationTriangle;
     public plusIcon = faPlus;
     public minusIcon = faMinus;
     public tanksForm!: FormGroup<TanksForm>;
+    /** Only local state, the tab is not part of the saved preferences */
+    private rebreatherTabSelected = false;
 
     constructor(
         public units: UnitConversion,
         private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
         private validators: ValidatorGroups,
         private dispatcher: ReloadDispatcher,
-        private schedules: DiveSchedules) {
+        private schedules: DiveSchedules,
+        private cdr: ChangeDetectorRef) {
         super();
         this.rootForm = this.fb.group({});
     }
@@ -78,6 +93,50 @@ export class TanksComplexComponent extends Streamed implements OnInit {
 
     public get toxicity(): GasToxicity {
         return this.schedules.selectedToxicity;
+    }
+
+    public get isRebreather(): boolean {
+        return this.schedules.selectedOptions.isRebreather;
+    }
+
+    public get isMccr(): boolean {
+        return this.schedules.selectedOptions.isMccr;
+    }
+
+    public get isPscr(): boolean {
+        return this.schedules.selectedOptions.isPscr;
+    }
+
+    public get isEccr(): boolean {
+        return this.schedules.selectedOptions.isEccr;
+    }
+
+    /** mCCR or eCCR with diluent and oxygen tanks */
+    public get isClosedCircuit(): boolean {
+        return this.schedules.selectedOptions.isClosedCircuit;
+    }
+
+    /** Help of the currently shown tab */
+    public get helpDocument(): string {
+        return this.rebreatherTab ? 'rebreather' : 'tanks';
+    }
+
+    /** Rebreather options are shown instead of tanks, only for rebreathers */
+    public get rebreatherTab(): boolean {
+        return this.isRebreather && this.rebreatherTabSelected;
+    }
+
+    /** Shows error mark on tanks tab */
+    public get tanksInvalid(): boolean {
+        return this.tanksForm.invalid;
+    }
+
+    /** Shows error mark on rebreather tab, the rebreather form is part of the root form only for rebreathers */
+    public get rebreatherInvalid(): boolean {
+        const pscrInvalid = this.rootForm.get(PscrOptionsComponent.formName)?.invalid ?? false;
+        const mccrInvalid = this.rootForm.get(MccrOptionsComponent.formName)?.invalid ?? false;
+        const eccrInvalid = this.rootForm.get(EccrOptionsComponent.formName)?.invalid ?? false;
+        return pscrInvalid || mccrInvalid || eccrInvalid;
     }
 
     private get tanksService(): TanksService {
@@ -100,38 +159,87 @@ export class TanksComplexComponent extends Streamed implements OnInit {
         this.dispatcher.selectedChanged$.pipe(takeUntil(this.unsubscribe$))
             .subscribe(() => this.reloadAll());
 
+        this.dispatcher.optionsReloaded$.pipe(takeUntil(this.unsubscribe$))
+            .subscribe((source: OptionsService) => {
+                if (this.schedules.selectedOptions === source) {
+                    this.lockOxygenGas();
+                }
+            });
+
         this.rootForm.addControl('tanksForm', this.tanksForm);
+        this.lockOxygenGas();
+    }
+
+    public useOpenCircuit(): void {
+        this.applyCircuit(CircuitType.oc);
+    }
+
+    public usePscr(): void {
+        this.applyCircuit(CircuitType.pscr);
+    }
+
+    public useMccr(): void {
+        this.tanksService.prepareForClosedCircuit();
+        this.applyCircuit(CircuitType.mccr);
+    }
+
+    public useEccr(): void {
+        this.tanksService.prepareForClosedCircuit();
+        this.applyCircuit(CircuitType.eccr);
+    }
+
+    /** mCCR/eCCR diluent label */
+    public isDiluent(index: number): boolean {
+        return this.isClosedCircuit && index === 0;
+    }
+
+    /** mCCR/eCCR oxygen label, its gas can't be changed */
+    public isOxygen(index: number): boolean {
+        return this.isClosedCircuit && index === RebreatherTanks.oxygenIndex;
+    }
+
+    public canRemove(index: number): boolean {
+        const circuit = this.schedules.selectedOptions.circuit;
+        return index !== 0 && this.tanksService.canRemove(this.tanks[index], circuit);
+    }
+
+    public showTanksTab(): void {
+        this.rebreatherTabSelected = false;
+    }
+
+    public showRebreatherTab(): void {
+        this.rebreatherTabSelected = true;
     }
 
     public gasSac(index: number): number {
         const bound = this.tanks[index];
-        const sac = this.schedules.selectedOptions.diverOptions.gasSac(bound.tank);
+        const sac = this.schedules.selectedOptions.diverOptions.gasSac(bound.algorithmTank);
         return this.units.fromBar(sac);
     }
 
     public gasHeInvalid(index: number): boolean {
         const tank = this.tanksGroup.at(index);
-        return this.inputs.controlInValid(tank.controls.tankHe);
+        return InputControls.isControlInvalid(tank.controls.tankHe);
     }
 
     public gasO2Invalid(index: number): boolean {
         const tank = this.tanksGroup.at(index);
-        return this.inputs.controlInValid(tank.controls.tankO2);
+        return InputControls.isControlInvalid(tank.controls.tankO2);
     }
 
     public workPressureInvalid(index: number): boolean {
         const tank = this.tanksGroup.at(index);
-        return this.inputs.controlInValid(tank.controls.tankWorkPressure);
+        return InputControls.isControlInvalid(tank.controls.tankWorkPressure);
     }
 
     public startPressureInvalid(index: number): boolean {
         const tank = this.tanksGroup.at(index);
-        return this.inputs.controlInValid(tank.controls.tankStartPressure);
+        return InputControls.isControlInvalid(tank.controls.tankStartPressure);
     }
 
     public tankSizeInvalid(index: number): boolean {
         const tank = this.tanksGroup.at(index);
-        return this.inputs.controlInValid(tank.controls.tankSize);
+        return InputControls.isControlInvalid(tank.controls.tankSize);
     }
 
     public addTank(): void {
@@ -146,7 +254,7 @@ export class TanksComplexComponent extends Streamed implements OnInit {
     }
 
     public removeTank(index: number): void {
-        if (this.rootForm.invalid || this.tanks.length <= 1) {
+        if (this.rootForm.invalid || !this.canRemove(index)) {
             return;
         }
 
@@ -159,6 +267,12 @@ export class TanksComplexComponent extends Streamed implements OnInit {
         const bound = this.tanks[index];
         bound.assignTemplate(template);
         this.reload(bound, index);
+
+        // checked after reload, because the template may fix invalid tank values
+        if (this.rootForm.invalid) {
+            return;
+        }
+
         this.dispatcher.sendTankChanged();
     }
 
@@ -170,12 +284,12 @@ export class TanksComplexComponent extends Streamed implements OnInit {
         const tankControl = this.tanksGroup.at(index);
         const bound = this.tanks[index];
 
-        const values = tankControl.value;
+        // raw values, because the mCCR oxygen gas controls are disabled
+        const values = tankControl.getRawValue();
         bound.size = Number(values.tankSize);
         bound.workingPressure = Number(values.tankWorkPressure);
         bound.startPressure = Number(values.tankStartPressure);
-        bound.o2 = Number(values.tankO2);
-        bound.he = Number(values.tankHe);
+        bound.assignGas(Number(values.tankO2), Number(values.tankHe));
 
         this.reloadGas(bound, tankControl);
         this.dispatcher.sendTankChanged();
@@ -192,10 +306,51 @@ export class TanksComplexComponent extends Streamed implements OnInit {
         this.tankChanged(index);
     }
 
+    private applyCircuit(circuit: CircuitType): void {
+        const options = this.schedules.selectedOptions;
+        options.circuit = circuit;
+        this.lockOxygenGas();
+
+        if (circuit === CircuitType.oc) {
+            this.rebreatherTabSelected = false;
+        }
+
+        // hidden rebreather forms reload stored values, otherwise their invalid values block the planner without visible reason
+        this.dispatcher.sendOptionsReloaded(options);
+
+        if (this.rootForm.invalid) {
+            return;
+        }
+
+        this.dispatcher.sendOptionsChanged();
+    }
+
     private reloadAll(): void {
-        // recreate all controls, because wo don't know which were removed/added as part of reload.
-        this.tanksGroup.clear();
-        this.createTankControls().forEach(c => this.tanksGroup.push(c));
+        // existing rows are only updated, recreating all of them rebuilds the accordion during change detection
+        while (this.tanksGroup.length > this.tanks.length) {
+            this.tanksGroup.removeAt(this.tanksGroup.length - 1);
+        }
+
+        this.tanks.forEach((bound, index) => {
+            if (index < this.tanksGroup.length) {
+                this.reload(bound, index);
+            } else {
+                this.tanksGroup.push(this.createTankControl(bound));
+            }
+        });
+
+        this.lockOxygenGas();
+        // reload comes from outside of this component (e.g. url, other dive or circuit switch)
+        this.cdr.markForCheck();
+    }
+
+    /** mCCR/eCCR oxygen tank gas is fixed, only its size and pressure are editable */
+    private lockOxygenGas(): void {
+        this.tanksGroup.controls.forEach((tankControl, index) => {
+            const gasControls = [tankControl.controls.tankO2, tankControl.controls.tankHe];
+            const locked = this.isOxygen(index);
+            gasControls.forEach(c => locked ? c.disable({ emitEvent: false }) : c.enable({ emitEvent: false }));
+        });
     }
 
     private reloadGas(bound: TankBound, tankControl: FormGroup<TankRow>): void {

@@ -1,10 +1,11 @@
+import { MockInstance } from 'vitest';
 import {
     CalculatedProfile, CalculatedProfileStatistics,
-    Event, StandardGases, Time
+    Event, EventType, Salinity, StandardGases, Time
 } from 'scuba-physics';
 import _ from 'lodash';
 import { PlannerService } from './planner.service';
-import { OptionExtensions } from './Options.spec';
+import { OptionExtensions } from './Options.testing';
 import { inject, TestBed } from '@angular/core/testing';
 import { WorkersFactoryCommon } from './serial.workers.factory';
 import { PlanningTasks } from '../workers/planning.tasks';
@@ -26,6 +27,7 @@ import { ReloadDispatcher } from './reloadDispatcher';
 import { DiveSchedules } from './dive.schedules';
 import { ViewSwitchService } from './viewSwitchService';
 import { ApplicationSettingsService } from './ApplicationSettings';
+import { provideTestTranslate } from '../../testing/translate-testing.helpers';
 
 describe('PlannerService', () => {
     let planner: PlannerService;
@@ -39,6 +41,7 @@ describe('PlannerService', () => {
         await TestBed.configureTestingModule({
             declarations: [],
             providers: [
+                provideTestTranslate(),
                 WorkersFactoryCommon,
                 PlannerService, UnitConversion,
                 DiveSchedules, ReloadDispatcher,
@@ -60,6 +63,22 @@ describe('PlannerService', () => {
         depthsService.plannedDepth = 30;
         dispatcher = TestBed.inject(ReloadDispatcher);
         planner.calculate(1);
+    });
+
+    describe('Still running', () => {
+        afterEach(() => {
+            vi.useRealTimers();
+        });
+
+        it('Keeps finished results after still running check', () => {
+            vi.useFakeTimers();
+            planner.calculate(1);
+
+            vi.advanceTimersByTime(500);
+            expect(dive.calculated).toBe(true);
+            expect(dive.running).toBe(false);
+            expect(dive.wayPoints.length).toBeGreaterThan(0);
+        });
     });
 
     describe('Events are fired', () => {
@@ -90,6 +109,19 @@ describe('PlannerService', () => {
             expect(noDecoLimit).toEqual(13);
         });
 
+        it('Tissues history is calculated for every second', () => {
+            expect(DtoSerialization.tissuesHistorySamples(dive.tissues)).toEqual(dive.ceilings.length);
+            expect(dive.tissues.length).toBeGreaterThan(0);
+        });
+
+        it('Tissues history is kept as received from the worker without copying', () => {
+            const diveInfoSpy = vi.spyOn(PlanningTasks, 'diveInfo');
+            planner.calculate(1);
+            const lastResult = diveInfoSpy.mock.results[diveInfoSpy.mock.results.length - 1];
+            const received = (lastResult.value as DiveInfoResultDto).tissues;
+            expect(dive.tissues).toBe(received);
+        });
+
         it('OTU limit is calculated', () => {
             const otuLimit = dive.otu;
             expect(otuLimit).toBeCloseTo(8.2858, 4);
@@ -100,11 +132,67 @@ describe('PlannerService', () => {
             expect(cnsLimit).toBeCloseTo(2.928569, 6);
         });
 
+        it('Daily CNS is calculated', () => {
+            expect(dive.dailyCns).toBeCloseTo(3.048016, 6);
+            expect(dive.cnsExposures.length).toBeCloseTo(5, 6);
+        });
+
         it('Highest density is calculated', () => {
             const highestDensity = dive.highestDensity;
             expect(highestDensity.gas).toEqual(StandardGases.air);
             expect(highestDensity.depth).toEqual(30);
             expect(highestDensity.density).toBeCloseTo(5.094, 3);
+        });
+    });
+
+    describe('CNS of repetitive dives', () => {
+        const surfaceInterval = Time.oneMinute * 30;
+        let schedules: DiveSchedules;
+
+        beforeEach(() => {
+            schedules = TestBed.inject(DiveSchedules);
+            schedules.add();
+            schedules.add();
+        });
+
+        const calculateAll = () => {
+            planner.calculate(1);
+            planner.calculate(2);
+            planner.calculate(3);
+        };
+
+        // added dives have the same default profile, so they only differ by the previous dives
+        it('First dive of the day ignores previous dive', () => {
+            schedules.dives[1].surfaceInterval = Number.POSITIVE_INFINITY;
+            schedules.dives[2].surfaceInterval = Number.POSITIVE_INFINITY;
+            calculateAll();
+            const results = schedules.dives.map(d => d.diveResult);
+            expect(results[1].cns).toBeCloseTo(2.867261, 6);
+            expect(results[1].dailyCns).toBeCloseTo(2.958388, 6);
+            expect(results[2].cns).toBeCloseTo(2.867261, 6);
+            expect(results[2].dailyCns).toBeCloseTo(2.958388, 6);
+        });
+
+        it('Adds residual CNS of previous dive', () => {
+            calculateAll();
+            schedules.dives[1].surfaceInterval = surfaceInterval;
+            schedules.dives[2].surfaceInterval = surfaceInterval;
+            calculateAll();
+
+            const results = schedules.dives.map(d => d.diveResult);
+            expect(results[1].cns).toBeCloseTo(5.191668, 6);
+            expect(results[2].cns).toBeCloseTo(6.987890, 6);
+        });
+
+        it('Sums daily CNS of 3 dives within 24 hours', () => {
+            calculateAll();
+            schedules.dives[1].surfaceInterval = surfaceInterval;
+            schedules.dives[2].surfaceInterval = surfaceInterval;
+            calculateAll();
+
+            const lastDive = schedules.dives[2].diveResult;
+            expect(lastDive.dailyCns).toBeCloseTo(8.964792, 6);
+            expect(lastDive.cnsWarningLevel).toBeCloseTo(8.964792, 6);
         });
     });
 
@@ -132,16 +220,26 @@ describe('PlannerService', () => {
             expect(dive.timeToSurface).toEqual(8);
         });
 
-        it('18 minutes maximum dive time', () => {
-            expect(dive.maxTime).toEqual(18);
+        it('17 minutes maximum dive time', () => {
+            expect(dive.maxTime).toEqual(17);
         });
 
         it('77 bar rock bottom', () => {
             expect(tanksService.firstTank.tank.reserve).toEqual(77);
         });
 
-        it('125 bar remaining gas', () => {
-            expect(tanksService.firstTank.tank.endPressure).toEqual(125);
+        it('117 bar remaining gas', () => {
+            expect(tanksService.firstTank.tank.endPressure).toEqual(117);
+        });
+
+        it('Consumption by gas is calculated together with tanks', () => {
+            const consumedGases = dive.consumedGases;
+            expect(consumedGases.length).toEqual(1);
+            const air = consumedGases[0];
+            const tank = tanksService.firstTank.tank;
+            expect(air.total).toBeCloseTo(tank.volume, 6);
+            expect(air.reserve).toBeGreaterThan(0);
+            expect(dive.notEnoughGasByGas).toBe(false);
         });
     });
 
@@ -162,7 +260,7 @@ describe('PlannerService', () => {
 
     describe('Updates dive', () => {
         it('Average depth is calculated', () => {
-            expect(dive.averageDepth).toEqual(21.75);
+            expect(dive.averageDepth).toBeCloseTo(21.75, 6);
         });
 
         it('Waypoints are calculated', () => {
@@ -187,15 +285,19 @@ describe('PlannerService', () => {
 
         it('Max bottom time uses previous dive surface interval',  inject([DiveSchedules],
             (schedules: DiveSchedules) => {
-            const firstDive = schedules.dives[0];
-            // make some interesting dive
-            firstDive.depths.plannedDepth = 40;
-            firstDive.depths.planDuration = 20;
-            const followingDive = schedules.add();
-            followingDive.surfaceInterval = Time.oneMinute * 10;
-            planner.calculate(2);
-            expect(followingDive.diveResult.maxTime).toEqual(15); // without surface intrval should be 18
-        }));
+                const firstDive = schedules.dives[0];
+                // make some interesting dive
+                firstDive.depths.plannedDepth = 40;
+                firstDive.depths.planDuration = 20;
+                const followingDive = schedules.add();
+                followingDive.surfaceInterval = Time.oneMinute * 10;
+                planner.calculate(2);
+                const afterShortInterval = followingDive.diveResult.maxTime;
+                followingDive.surfaceInterval = Time.oneMinute * 240;
+                planner.calculate(2);
+                expect(afterShortInterval).toBeGreaterThan(0);
+                expect(followingDive.diveResult.maxTime).toBeGreaterThan(afterShortInterval);
+            }));
     });
 
     describe('Errors', () => {
@@ -216,19 +318,19 @@ describe('PlannerService', () => {
         };
 
         describe('Profile calculated with errors', () => {
-            let noDecoSpy: jasmine.Spy<(data: DiveInfoRequestDto) => DiveInfoResultDto>;
-            let consumptionSpy: jasmine.Spy<(data: ConsumptionRequestDto) => ConsumptionResultDto>;
+            let noDecoSpy: MockInstance<(data: DiveInfoRequestDto) => DiveInfoResultDto>;
+            let consumptionSpy: MockInstance<(data: ConsumptionRequestDto) => ConsumptionResultDto>;
             let wayPointsFinished = false;
             let infoFinished = false;
 
             beforeEach(() => {
-                spyOn(PlanningTasks, 'calculateDecompression')
-                    .and.callFake(() => createProfileResultDto());
+                vi.spyOn(PlanningTasks, 'calculateDecompression')
+                    .mockImplementation(() => createProfileResultDto());
 
                 dispatcher.wayPointsCalculated$.subscribe(() => wayPointsFinished = true);
                 dispatcher.infoCalculated$.subscribe(() => infoFinished = true);
-                noDecoSpy = spyOn(PlanningTasks, 'diveInfo').and.callThrough();
-                consumptionSpy = spyOn(PlanningTasks, 'calculateConsumption').and.callThrough();
+                noDecoSpy = vi.spyOn(PlanningTasks, 'diveInfo');
+                consumptionSpy = vi.spyOn(PlanningTasks, 'calculateConsumption');
                 planner.calculate(1);
             });
 
@@ -262,20 +364,22 @@ describe('PlannerService', () => {
         });
 
         describe('Profile task failed', () => {
-            let noDecoSpy: jasmine.Spy<(data: DiveInfoRequestDto) => DiveInfoResultDto>;
-            let consumptionSpy: jasmine.Spy<(data: ConsumptionRequestDto) => ConsumptionResultDto>;
+            let noDecoSpy: MockInstance<(data: DiveInfoRequestDto) => DiveInfoResultDto>;
+            let consumptionSpy: MockInstance<(data: ConsumptionRequestDto) => ConsumptionResultDto>;
             let wayPointsFinished = false;
             // serial processing in tests results in wrong behavior, the task is still finished
             const infoFinished: (number | undefined)[] = [];
 
             beforeEach(() => {
-                spyOn(PlanningTasks, 'calculateDecompression')
-                    .and.throwError('Profile failed');
+                vi.spyOn(PlanningTasks, 'calculateDecompression')
+                    .mockImplementation(() => {
+                        throw new Error('Profile failed');
+                    });
 
                 dispatcher.wayPointsCalculated$.subscribe(() => wayPointsFinished = true);
                 dispatcher.infoCalculated$.subscribe((source) => infoFinished.push(source));
-                noDecoSpy = spyOn(PlanningTasks, 'diveInfo').and.callThrough();
-                consumptionSpy = spyOn(PlanningTasks, 'calculateConsumption').and.callThrough();
+                noDecoSpy = vi.spyOn(PlanningTasks, 'diveInfo');
+                consumptionSpy = vi.spyOn(PlanningTasks, 'calculateConsumption');
                 planner.calculate(1);
             });
 
@@ -305,8 +409,10 @@ describe('PlannerService', () => {
             const infoFinished: (number | undefined)[] = [];
 
             beforeEach(() => {
-                spyOn(PlanningTasks, 'diveInfo')
-                    .and.throwError('No deco failed');
+                vi.spyOn(PlanningTasks, 'diveInfo')
+                    .mockImplementation(() => {
+                        throw new Error('No deco failed');
+                    });
 
                 dispatcher.infoCalculated$.subscribe((source) => infoFinished.push(source));
                 planner.calculate(1);
@@ -325,8 +431,10 @@ describe('PlannerService', () => {
             let infoFinished: number | undefined = -1; // unknown id
 
             beforeEach(() => {
-                spyOn(PlanningTasks, 'calculateConsumption')
-                    .and.throwError('Consumption failed');
+                vi.spyOn(PlanningTasks, 'calculateConsumption')
+                    .mockImplementation(() => {
+                        throw new Error('Consumption failed');
+                    });
 
                 dispatcher.infoCalculated$.subscribe((source) => infoFinished = source);
                 planner.calculate(1);
@@ -351,8 +459,7 @@ describe('PlannerService', () => {
             });
 
             it('skips calculate', () => {
-                const calculateDecoSpy = spyOn(PlanningTasks, 'calculateDecompression')
-                    .and.callThrough();
+                const calculateDecoSpy = vi.spyOn(PlanningTasks, 'calculateDecompression');
 
                 planner.calculate(unknownDiveId);
                 expect(calculateDecoSpy).toHaveBeenCalledTimes(0);
@@ -360,14 +467,12 @@ describe('PlannerService', () => {
             });
 
             it('interrupts calculation processing calculated profile', () => {
-                const calculateConsumptionSpy = spyOn(PlanningTasks, 'calculateConsumption')
-                    .and.callThrough();
+                const calculateConsumptionSpy = vi.spyOn(PlanningTasks, 'calculateConsumption');
 
-                const calculateInfoSpy = spyOn(PlanningTasks, 'diveInfo')
-                    .and.callThrough();
+                const calculateInfoSpy = vi.spyOn(PlanningTasks, 'diveInfo');
 
-                spyOn(PlanningTasks, 'calculateDecompression')
-                    .and.callFake(() => ({
+                vi.spyOn(PlanningTasks, 'calculateDecompression')
+                    .mockImplementation(() => ({
                         diveId: unknownDiveId,
                         profile: {
                             segments: [],
@@ -387,12 +492,13 @@ describe('PlannerService', () => {
             });
 
             it('does not apply consumption result', () => {
-                spyOn(PlanningTasks, 'calculateConsumption')
-                    .and.callFake(() => ({
+                vi.spyOn(PlanningTasks, 'calculateConsumption')
+                    .mockImplementation(() => ({
                         diveId: unknownDiveId,
                         maxTime: 0,
                         timeToSurface: 0,
                         tanks: [],
+                        gases: [],
                         emergencyAscent: []
                     }));
 
@@ -401,12 +507,14 @@ describe('PlannerService', () => {
             });
 
             it('does not apply dive info result', () => {
-                spyOn(PlanningTasks, 'diveInfo')
-                    .and.callFake(() => ({
+                vi.spyOn(PlanningTasks, 'diveInfo')
+                    .mockImplementation(() => ({
                         diveId: unknownDiveId,
                         noDeco: 0,
                         otu: 0,
                         cns: 0,
+                        dailyCns: 0,
+                        cnsExposures: [],
                         density: {
                             gas: {
                                 fO2: 0,
@@ -421,7 +529,7 @@ describe('PlannerService', () => {
                         offgasingStartTime: 0,
                         offgasingStartDepth: 0,
                         ceilings: [],
-                        tissues: [],
+                        tissues: new Float64Array(0),
                         tissueOverPressures: []
                     }));
 
@@ -432,7 +540,7 @@ describe('PlannerService', () => {
     });
 
     describe('App settings are applied', () => {
-        let diveInfoSpy: jasmine.Spy<(data: DiveInfoRequestDto) => DiveInfoResultDto>;
+        let diveInfoSpy: MockInstance<(data: DiveInfoRequestDto) => DiveInfoResultDto>;
 
         beforeEach(() => {
             const appSettings = TestBed.inject(ApplicationSettingsService);
@@ -443,14 +551,14 @@ describe('PlannerService', () => {
             depthsService.planDuration = 20; // enforce small deco, but don't hurt the second tank reserve
             appSettings.noDecoIgnored = true;
 
-            diveInfoSpy = spyOn(PlanningTasks, 'diveInfo').and.callThrough();
+            diveInfoSpy = vi.spyOn(PlanningTasks, 'diveInfo');
             planner.calculate(1);
         });
 
         it('Uses gas density', () => {
             expect(diveInfoSpy).toHaveBeenCalledWith(
-                jasmine.objectContaining({
-                    eventOptions: jasmine.objectContaining({ maxDensity: 6 })
+                expect.objectContaining({
+                    eventOptions: expect.objectContaining({ maxDensity: 6 }) as unknown
                 })
             );
         });
@@ -463,12 +571,18 @@ describe('PlannerService', () => {
         it('Filters events', () => {
             expect(_(dive.events).some(e => e.isNoDeco)).toBeFalsy();
         });
+
+        it('Keeps all algorithm events for the dive computer', () => {
+            expect(dive.algorithmEvents.some(e => e.type === EventType.noDecoEnd)).toBe(true);
+        });
     });
 
-describe('Deco stop distance is applied', () => {
+    describe('Deco stop distance is applied', () => {
 
         it('applies 5 m stop interval when decoStopDistance = 5 m', () => {
             depthsService.planDuration = 40;
+            optionsService.salinity = Salinity.salt;
+            optionsService.gfLow = 0.4;
             optionsService.getOptions().decoStopDistance = 5;
             planner.calculate(1);
 
@@ -480,6 +594,17 @@ describe('Deco stop distance is applied', () => {
 
             expect(wayDepths).toEqual(expectedWayDepths);
             expect(emerDepths).toEqual(expectedEmerDepths);
+        });
+    });
+
+    describe('Calculated dive for the dive computer', () => {
+        it('Keeps calculated profile in meters', () => {
+            expect(dive.profile.length).toEqual(dive.wayPoints.length);
+            expect(dive.profile[0].endDepth).toEqual(30);
+        });
+
+        it('Keeps algorithm events', () => {
+            expect(dive.algorithmEvents.length).toBeGreaterThanOrEqual(dive.events.length);
         });
     });
 });

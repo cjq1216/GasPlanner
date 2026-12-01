@@ -19,12 +19,12 @@ describe('StandardGradientsService', () => {
 
     it('Known label return expected gf', () => {
         const found = service.get(service.highName);
-        expect(found).toEqual(new Gradients(0.3, 0.75));
+        expect(found).toEqual(new Gradients(0.3, 0.70));
     });
 
     it('Known Gf return expected label', () => {
-        const found = service.labelFor(0.3, 0.75);
-        expect(found).toEqual('High (30/75)');
+        const found = service.labelFor(0.3, 0.70);
+        expect(found).toEqual('gradients.high');
     });
 
     it('Custom Gf return empty label', () => {

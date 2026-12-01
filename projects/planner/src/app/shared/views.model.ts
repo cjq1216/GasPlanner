@@ -2,6 +2,9 @@ import { Salinity } from 'scuba-physics';
 
 export interface DashBoardViewState extends ViewState {
     selectedDiveIndex: number;
+    /** Rest interval after the dive shown by the profile chart heatmap, in seconds.
+     * Added with the heatmap rest interval, does not have to be present, defaults to 0 */
+    restInterval?: number;
 }
 
 export interface GasViewState extends ViewState {
@@ -24,7 +27,14 @@ export interface RedundanciesViewState extends ViewState {
     secondTank: TankFillState;
 }
 
+export enum BlenderMode {
+    blend = 'blend',
+    identify = 'identify'
+}
+
 export interface BlenderViewState extends ViewState {
+    /** added with identify mix use case, does not have to be present, defaults to blend */
+    mode?: BlenderMode;
     source: TankMix;
     target: TankMix;
     topMix: Mix;
@@ -86,6 +96,10 @@ export interface DiffViewState extends ViewState {
     profileA: number;
     // index
     profileB: number;
+    alignByEnd: boolean;
+    /** Rest interval after the dive shown by the diff heatmaps, in seconds.
+     * Added with the heatmap rest interval, does not have to be present, defaults to 0 */
+    restInterval?: number;
 }
 
 

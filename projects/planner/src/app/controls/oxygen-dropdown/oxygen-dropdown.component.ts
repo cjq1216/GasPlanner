@@ -8,17 +8,20 @@ import { IGasContent } from '../../shared/models';
 
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { MdbDropdownModule } from 'mdb-angular-ui-kit/dropdown';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-oxygen-dropdown',
     templateUrl: './oxygen-dropdown.component.html',
     styleUrls: ['./oxygen-dropdown.component.scss'],
-    imports: [ReactiveFormsModule, MdbFormsModule, MdbDropdownModule]
+    imports: [ReactiveFormsModule, MdbFormsModule, MdbDropdownModule, TranslatePipe]
 })
 export class OxygenDropDownComponent implements OnInit {
     @Input() public showBestMix = true;
     @Input() public showTitle = true;
     @Input() public showTrimixGases = false;
+    /** Disables the standard gases menu, the input is disabled by its form control */
+    @Input() public disabled = false;
     @Input() public controlName = 'o2';
     // cant use gas directly, since tank content properties contain pinning logic
     @Input() public tank: IGasContent = Tank.createDefault();
@@ -28,7 +31,6 @@ export class OxygenDropDownComponent implements OnInit {
     @Output() public standardGasApplied = new EventEmitter<string>();
 
     constructor(private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
         private validators: ValidatorGroups,
         public units: UnitConversion) {
     }
@@ -61,7 +63,7 @@ export class OxygenDropDownComponent implements OnInit {
 
     public get gasO2Invalid(): boolean {
         const o2Field = this.nitroxForm.get(this.controlName);
-        return !o2Field || this.inputs.controlInValid(o2Field);
+        return !o2Field || InputControls.isControlInvalid(o2Field);
     }
 
     public ngOnInit(): void {

@@ -2,7 +2,6 @@
 {
   "compileOnSave": false,
   "compilerOptions": {
-    "baseUrl": "./",
     "outDir": "./dist/out-tsc",
     "forceConsistentCasingInFileNames": true,
     "strict": true,
@@ -17,19 +16,12 @@
     "importHelpers": true,
     "paths": {
       "scuba-physics": [
-        "dist/scuba-physics/scuba-physics",
-        "dist/scuba-physics"
-      ],
-      "plotly.js-dist": [
-        "node_modules/@types/plotly.js"
+        "./dist/scuba-physics/scuba-physics",
+        "./dist/scuba-physics"
       ]
     },
     "target": "ES2022",
     "module": "es2020",
-    "lib": [
-      "es2022",
-      "dom"
-    ],
     "useDefineForClassFields": false
   },
   "angularCompilerOptions": {

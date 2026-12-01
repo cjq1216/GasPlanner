@@ -5,7 +5,9 @@ import { ReloadDispatcher } from '../reloadDispatcher';
 import { UnitConversion } from '../UnitConversion';
 import { ResultDiff, ResultsComparison } from './results-comparison.service';
 import { DiveResults } from '../diveresults';
-import { HighestDensity } from "scuba-physics";
+import { HighestDensity } from 'scuba-physics';
+import { LanguageService } from '../language.service';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
 
 describe('ResultsComparison service current values', () => {
     let sut: ResultsComparison;
@@ -19,7 +21,7 @@ describe('ResultsComparison service current values', () => {
             providers: [
                 ProfileComparatorService, UnitConversion,
                 ReloadDispatcher, DiveSchedules,
-                ResultsComparison
+                ResultsComparison, LanguageService, provideTestTranslate()
             ]
         }).compileComponents();
     });
@@ -30,7 +32,7 @@ describe('ResultsComparison service current values', () => {
 
         schedules.add();
         profileB = schedules.add().diveResult;
-        profileB.updateDiveInfo(84, false, 0, 86, 0, 0, 0, 81, 80, HighestDensity.createDefault(), [], [], []);
+        profileB.updateDiveInfo(84, false, 0, 86, 0, 0, 0, 81, 80, HighestDensity.createDefault(), [], [], [], 0, [], []);
         profileB.updateConsumption(85, 82, 83, 0, 0, false, false, []);
         const selection = TestBed.inject(ProfileComparatorService);
         selection.selectProfile(2);
@@ -81,7 +83,7 @@ describe('ResultsComparison service current values', () => {
         });
 
         it('Average depth ft', () => {
-            profileB.updateDiveInfo(84, false, 0, 30, 0, 0, 0, 81, 80, HighestDensity.createDefault(), [], [], []);
+            profileB.updateDiveInfo(84, false, 0, 30, 0, 0, 0, 81, 80, HighestDensity.createDefault(), [], [], [], 0, [], []);
             assertResultsDiff(sut.averageDepth,  98.4251969);
         });
 

@@ -14,8 +14,10 @@ import { TanksService } from '../../shared/tanks.service';
 import { CardHeaderComponent } from '../../card-header/card-header.component';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { TankSizeComponent } from '../../controls/tank.size/tank.size.component';
-import { DecimalPipe } from '@angular/common';
+
 import { OxygenComponent } from '../../controls/oxygen/oxygen.component';
+import { TranslatePipe } from '@ngx-translate/core';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 
 interface TankForm {
     firstTankSize: FormControl<number>;
@@ -28,7 +30,7 @@ interface TankForm {
     selector: 'app-tanks-simple',
     templateUrl: './tanks-simple.component.html',
     styleUrls: ['./tanks-simple.component.scss'],
-    imports: [ReactiveFormsModule, CardHeaderComponent, MdbFormsModule, TankSizeComponent, OxygenComponent, DecimalPipe]
+    imports: [ReactiveFormsModule, CardHeaderComponent, MdbFormsModule, TankSizeComponent, OxygenComponent, LocaleNumberPipe, TranslatePipe]
 })
 export class TanksSimpleComponent extends Streamed implements OnInit {
     @Input() public rootForm!: FormGroup;
@@ -37,7 +39,6 @@ export class TanksSimpleComponent extends Streamed implements OnInit {
     constructor(
         public units: UnitConversion,
         private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
         private validators: ValidatorGroups,
         private diveSchedules: DiveSchedules,
         private dispatcher: ReloadDispatcher) {
@@ -59,17 +60,17 @@ export class TanksSimpleComponent extends Streamed implements OnInit {
 
     public get firstTankSizeInvalid(): boolean {
         const firstTankSize = this.tanksForm.controls.firstTankSize;
-        return this.inputs.controlInValid(firstTankSize);
+        return InputControls.isControlInvalid(firstTankSize);
     }
 
     public get workPressureInvalid(): boolean {
         const workPressure = this.tanksForm.controls.workPressure;
-        return this.inputs.controlInValid(workPressure);
+        return InputControls.isControlInvalid(workPressure);
     }
 
     public get firstTankStartPressureInvalid(): boolean {
         const firstTankStartPressure = this.tanksForm.controls.firstTankStartPressure;
-        return this.inputs.controlInValid(firstTankStartPressure);
+        return InputControls.isControlInvalid(firstTankStartPressure);
     }
 
     public ngOnInit(): void {
@@ -99,7 +100,7 @@ export class TanksSimpleComponent extends Streamed implements OnInit {
     }
 
     public gasSac(): number {
-        const tank = this.firstTank.tank;
+        const tank = this.firstTank.algorithmTank;
         const sac = this.diveSchedules.selectedOptions.diverOptions.gasSac(tank);
         return this.units.fromBar(sac);
     }

@@ -1,5 +1,6 @@
 import { Component, OnInit } from '@angular/core';
-import { Location, DecimalPipe } from '@angular/common';
+import { Location } from '@angular/common';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 import { faMountainSun } from '@fortawesome/free-solid-svg-icons';
 import { NonNullableFormBuilder, FormGroup, FormControl, ReactiveFormsModule } from '@angular/forms';
 import { Precision, AltitudeCalculator } from 'scuba-physics';
@@ -12,6 +13,7 @@ import { SubViewStorage } from '../../shared/subViewStorage';
 import { CardHeaderComponent } from '../../card-header/card-header.component';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { AltitudeComponent } from '../../controls/altitude/altitude.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 interface AltitudeDepthForm {
     pressure: FormControl<number>;
@@ -23,7 +25,7 @@ interface AltitudeDepthForm {
     selector: 'app-altitude-calc',
     templateUrl: './altitude-calc.component.html',
     styleUrls: ['./altitude-calc.component.scss'],
-    imports: [CardHeaderComponent, ReactiveFormsModule, MdbFormsModule, AltitudeComponent, DecimalPipe]
+    imports: [CardHeaderComponent, ReactiveFormsModule, MdbFormsModule, AltitudeComponent, LocaleNumberPipe, TranslatePipe]
 })
 export class AltitudeCalcComponent implements OnInit {
     public calcIcon = faMountainSun;
@@ -33,7 +35,6 @@ export class AltitudeCalcComponent implements OnInit {
     constructor(
         private fb: NonNullableFormBuilder,
         private validators: ValidatorGroups,
-        private inputs: InputControls,
         public units: UnitConversion,
         public location: Location,
         private viewStates: SubViewStorage) {
@@ -47,12 +48,12 @@ export class AltitudeCalcComponent implements OnInit {
 
     public get pressureInvalid(): boolean {
         const pressureControl = this.altitudeForm.controls.pressure;
-        return this.inputs.controlInValid(pressureControl);
+        return InputControls.isControlInvalid(pressureControl);
     }
 
     public get actualDepthInvalid(): boolean {
         const depthControl = this.altitudeForm.controls.actualDepth;
-        return this.inputs.controlInValid(depthControl);
+        return InputControls.isControlInvalid(depthControl);
     }
 
     public get calcAltitude(): number {
@@ -121,7 +122,7 @@ export class AltitudeCalcComponent implements OnInit {
     }
 
     private loadState(): void {
-        let state: AltitudeViewState = this.viewStates.loadView(KnownViews.altitude);
+        let state = this.viewStates.loadView<AltitudeViewState>(KnownViews.altitude);
 
         if (!state) {
             state = this.createState();

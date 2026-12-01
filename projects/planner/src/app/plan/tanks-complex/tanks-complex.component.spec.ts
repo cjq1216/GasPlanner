@@ -1,9 +1,10 @@
+import { MockInstance } from 'vitest';
 import { DecimalPipe } from '@angular/common';
 import { ComponentFixture, TestBed, inject } from '@angular/core/testing';
 import { ReactiveFormsModule } from '@angular/forms';
 import { By } from '@angular/platform-browser';
-import { TankTemplate } from 'scuba-physics';
-import { DebugElement } from '@angular/core';
+import { StandardGases, TankTemplate } from 'scuba-physics';
+import { ChangeDetectorRef, DebugElement } from '@angular/core';
 import _ from 'lodash';
 import { OxygenDropDownComponent } from '../../controls/oxygen-dropdown/oxygen-dropdown.component';
 import { OxygenComponent } from '../../controls/oxygen/oxygen.component';
@@ -23,6 +24,10 @@ import { DiveSchedules } from '../../shared/dive.schedules';
 import { ReloadDispatcher } from '../../shared/reloadDispatcher';
 import { MdbModalService } from 'mdb-angular-ui-kit/modal';
 import { provideAnimations } from '@angular/platform-browser/animations';
+import { LanguageService } from '../../shared/language.service';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
+import { renderOnPush } from '../../../testing/onPush.testing';
+import { planTestProviders } from '../../../testing/plan.testing';
 
 export class ComplexTanksPage {
     constructor(private fixture: ComponentFixture<TanksComplexComponent>) { }
@@ -79,7 +84,7 @@ describe('Tanks Complex component', () => {
     let component: TanksComplexComponent;
     let fixture: ComponentFixture<TanksComplexComponent>;
     let complexPage: ComplexTanksPage;
-    let dispatcherSpy: jasmine.Spy<() => void>;
+    let dispatcherSpy: MockInstance<() => void>;
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
@@ -90,7 +95,7 @@ describe('Tanks Complex component', () => {
                 WayPointsService, SubViewStorage, ViewStates,
                 Preferences, PreferencesStore, DiveSchedules,
                 ReloadDispatcher, MdbModalService,
-                provideAnimations(),
+                provideAnimations(), LanguageService, provideTestTranslate(),
             ],
             imports: [
                 ReactiveFormsModule, TanksComplexComponent,
@@ -104,8 +109,8 @@ describe('Tanks Complex component', () => {
         component = fixture.componentInstance;
         complexPage = new ComplexTanksPage(fixture);
         const dispatcher = TestBed.inject(ReloadDispatcher);
-        dispatcherSpy = spyOn(dispatcher, 'sendTankChanged')
-            .and.callFake(() => { });
+        dispatcherSpy = vi.spyOn(dispatcher, 'sendTankChanged')
+            .mockImplementation(() => { });
     });
 
     it('Switch to complex view rebinds all tanks', inject([DiveSchedules],
@@ -127,6 +132,7 @@ describe('Tanks Complex component', () => {
     it('Adds tank', () => {
         fixture.detectChanges();
         component.addTank();
+        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
         fixture.detectChanges();
         expect(component.tanks.length).toBe(2);
         expect(complexPage.removeButtons()).toBe(1);
@@ -138,6 +144,7 @@ describe('Tanks Complex component', () => {
         component.addTank();
         component.addTank();
         component.removeTank(3);
+        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
         fixture.detectChanges();
 
         expect(component.tanks.length).toBe(3);
@@ -168,6 +175,30 @@ describe('Tanks Complex component', () => {
         });
     });
 
+    describe('Size with more than one decimal', () => {
+        beforeEach(() => {
+            fixture.detectChanges();
+            complexPage.sizeInput(0).value = '12.354';
+            complexPage.sizeInput(0).dispatchEvent(new Event('input'));
+        });
+
+        it('stores size rounded to one decimal', () => {
+            expect(component.tanks[0].size).toBe(12.4);
+        });
+
+        it('shows rounded size after rebind', () => {
+            const reopened = TestBed.createComponent(TanksComplexComponent);
+            reopened.detectChanges();
+            expect(new ComplexTanksPage(reopened).sizeInput(0).value).toBe('12.4');
+        });
+
+        it('keeps rounded size when start pressure changes', () => {
+            complexPage.pressureInput(0).value = '150';
+            complexPage.pressureInput(0).dispatchEvent(new Event('input'));
+            expect(component.tanks[0].size).toBe(12.4);
+        });
+    });
+
     it('Assign gas name tank rebinds new o2 value', () => {
         fixture.detectChanges();
         const applyEan36 = complexPage.applyGasButton(0, 'EAN36');
@@ -195,6 +226,34 @@ describe('Tanks Complex component', () => {
         expect(complexPage.o2Input(0).value).toBe('30');
     });
 
+    describe('He edited together with O2', () => {
+        const editHe = (newHe: string): void => {
+            complexPage.heInput(0).value = newHe;
+            complexPage.heInput(0).dispatchEvent(new Event('input'));
+        };
+
+        it('removing He from 21/35 stores Air', inject([DiveSchedules], (schedules: DiveSchedules) => {
+            const firstTank = schedules.selectedTanks.firstTank;
+            firstTank.he = 35;
+            firstTank.o2 = 21;
+            fixture.detectChanges();
+
+            editHe('0');
+
+            expect(firstTank.tank.gas.compositionEquals(StandardGases.air)).toBeTruthy();
+        }));
+
+        it('adding He to Air keeps 21 % O2', inject([DiveSchedules], (schedules: DiveSchedules) => {
+            const firstTank = schedules.selectedTanks.firstTank;
+            fixture.detectChanges();
+
+            editHe('35');
+
+            expect(firstTank.tank.gas.fO2).toBeCloseTo(0.21, 3);
+            expect(firstTank.tank.gas.fHe).toBeCloseTo(0.35, 3);
+        }));
+    });
+
     it('Assign tank template rebinds new size and working pressure', () => {
         fixture.detectChanges();
 
@@ -204,7 +263,56 @@ describe('Tanks Complex component', () => {
             workingPressure: 100
         };
         component.assignTankTemplate(0, template);
+        fixture.debugElement.injector.get(ChangeDetectorRef).markForCheck();
         fixture.detectChanges();
         expect(complexPage.sizeInput(0).value).toBe('30');
+    });
+});
+
+describe('Tanks Complex component OnPush', () => {
+    let fixture: ComponentFixture<TanksComplexComponent>;
+
+    const element = (): HTMLElement => fixture.nativeElement as HTMLElement;
+    const tankRows = (): number => element().querySelectorAll('app-gaslabel').length;
+
+    beforeEach(async () => {
+        TestBed.configureTestingModule({
+            providers: planTestProviders,
+            imports: [ReactiveFormsModule, TanksComplexComponent]
+        });
+        fixture = await renderOnPush(TanksComplexComponent);
+    });
+
+    it('renders tanks of the dive selected outside the component', async () => {
+        const before = tankRows();
+        const schedules = TestBed.inject(DiveSchedules);
+        const second = schedules.add();
+        second.tanksService.addTank();
+
+        schedules.selected = second;
+        await fixture.whenStable();
+
+        expect(tankRows()).toBeGreaterThan(before);
+    });
+
+    it('renders gas label of maximum ppO2 changed outside the component', async () => {
+        const label = (): string | null | undefined => element().querySelector('app-gaslabel')?.textContent;
+        const before = label();
+
+        TestBed.inject(DiveSchedules).selectedOptions.maxPpO2 = 1.6;
+        TestBed.inject(ReloadDispatcher).sendOptionsChanged();
+        await fixture.whenStable();
+
+        expect(label()).not.toEqual(before);
+    });
+
+    it('renders MOD after diver options changed outside Angular events', async () => {
+        const label = (): string | null | undefined => element().querySelector('app-gaslabel')?.textContent;
+        const before = label();
+
+        TestBed.inject(DiveSchedules).selectedOptions.diverOptions.maxPpO2 = 1.2;
+        await fixture.whenStable();
+
+        expect(label()).not.toEqual(before);
     });
 });

@@ -1,0 +1,18 @@
+// Frame, bars and reserve line are shared with the tank chart, here only the available background
+.available-bar {
+    position: absolute;
+    left: 0;
+    top: 0;
+    background-color: #bdbdbd;
+}
+
+// Positioned to paint above the absolutely positioned available bar
+.required-bar {
+    position: relative;
+}
+
+// Not enough gas: continues after the available bar up to the required volume
+.missing-bar {
+    position: absolute;
+    top: 0;
+}

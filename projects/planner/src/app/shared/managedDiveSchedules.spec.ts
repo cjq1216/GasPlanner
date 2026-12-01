@@ -1,23 +1,26 @@
-import {DiveSchedule, DiveSchedules} from './dive.schedules';
+import { CircuitType, StandardGases } from 'scuba-physics';
+import { DiveSchedule, DiveSchedules } from './dive.schedules';
 import { TestBed, inject } from '@angular/core/testing';
-import {UnitConversion} from './UnitConversion';
-import {PreferencesStore} from './preferencesStore';
-import {PlannerService} from './planner.service';
-import {WorkersFactoryCommon} from './serial.workers.factory';
-import {WayPointsService} from './waypoints.service';
-import {Preferences} from './preferences';
-import {ViewSwitchService} from './viewSwitchService';
-import {ViewStates} from './viewStates';
-import {DelayedScheduleService} from './delayedSchedule.service';
-import {SubViewStorage} from './subViewStorage';
-import {ManagedDiveSchedules} from './managedDiveSchedules';
-import Spy = jasmine.Spy;
-import {ReloadDispatcher} from './reloadDispatcher';
+import { UnitConversion } from './UnitConversion';
+import { PreferencesStore } from './preferencesStore';
+import { PlannerService } from './planner.service';
+import { WorkersFactoryCommon } from './serial.workers.factory';
+import { WayPointsService } from './waypoints.service';
+import { Preferences } from './preferences';
+import { ViewSwitchService } from './viewSwitchService';
+import { ViewStates } from './viewStates';
+import { DelayedScheduleService } from './delayedSchedule.service';
+import { SubViewStorage } from './subViewStorage';
+import { ManagedDiveSchedules } from './managedDiveSchedules';
+import { MockInstance as Spy } from 'vitest';
+import { ReloadDispatcher } from './reloadDispatcher';
 import { DepthsService } from './depths.service';
 import { ApplicationSettingsService } from './ApplicationSettings';
 import { MdbModalService } from 'mdb-angular-ui-kit/modal';
-import { provideHttpClient } from '@angular/common/http';
+import { provideHttpClient, withXhr } from '@angular/common/http';
 import { provideHttpClientTesting } from '@angular/common/http/testing';
+import { LanguageService } from './language.service';
+import { provideTestTranslate } from '../../testing/translate-testing.helpers';
 
 describe('Managed Schedules', () => {
     const expectedSecondTankSize = 24;
@@ -60,7 +63,7 @@ describe('Managed Schedules', () => {
     beforeEach(async () => {
         await TestBed.configureTestingModule({
             providers: [
-                provideHttpClient(),
+                provideHttpClient(withXhr()),
                 provideHttpClientTesting(),
                 ManagedDiveSchedules, UnitConversion,
                 DiveSchedules, PreferencesStore,
@@ -69,19 +72,19 @@ describe('Managed Schedules', () => {
                 Preferences, ViewSwitchService,
                 ViewStates, DelayedScheduleService,
                 SubViewStorage, ApplicationSettingsService,
-                MdbModalService
+                MdbModalService, LanguageService, provideTestTranslate()
             ],
         }).compileComponents();
 
         localStorage.clear();
         preferencesStore = TestBed.inject(PreferencesStore);
-        loadPreferencesSpy = spyOn(preferencesStore, 'load').and.callThrough();
-        ensureDefaultPreferencesSpy = spyOn(preferencesStore, 'ensureDefault').and.callThrough();
+        loadPreferencesSpy = vi.spyOn(preferencesStore, 'load');
+        ensureDefaultPreferencesSpy = vi.spyOn(preferencesStore, 'ensureDefault');
         schedules = TestBed.inject(DiveSchedules);
         sut = TestBed.inject(ManagedDiveSchedules);
-        savePreferencesSpy = spyOn(preferencesStore, 'save').and.callThrough();
+        savePreferencesSpy = vi.spyOn(preferencesStore, 'save');
         const dispatcher = TestBed.inject(ReloadDispatcher);
-        dispatcherSpy = spyOn(dispatcher, 'sendDepthsReloaded').and.callThrough();
+        dispatcherSpy = vi.spyOn(dispatcher, 'sendDepthsReloaded');
     });
 
     describe('Application startup', () => {
@@ -118,29 +121,29 @@ describe('Managed Schedules', () => {
 
         it('When adding a new dive in metric units, the default decoStopDistance value should be 3 m', () => {
 
-        const diveMetric = schedules.dives[1];
-        expect(diveMetric.optionsService.decoStopDistance).toBe(3);
+            const diveMetric = schedules.dives[1];
+            expect(diveMetric.optionsService.decoStopDistance).toBe(3);
 
         });
 
         it('When adding a new dive in imperial units, the default decoStopDistance value should be set to 10 ft', inject(
-        [UnitConversion],
-        (units: UnitConversion) => {
+            [UnitConversion],
+            (units: UnitConversion) => {
 
-        units.imperialUnits = true;
+                units.imperialUnits = true;
 
-        sut.add();
+                sut.add();
 
-        const diveImperial = schedules.dives[2];
-        expect(diveImperial.optionsService.decoStopDistance).toBeCloseTo(10, 0);
+                const diveImperial = schedules.dives[2];
+                expect(diveImperial.optionsService.decoStopDistance).toBeCloseTo(10, 0);
 
-        }));
+            }));
     });
 
     describe('Clone dive', () => {
         let loadFromPreferencesSpy: Spy<() => void>;
         beforeEach(() => {
-            loadFromPreferencesSpy = spyOn(preferencesStore, 'loadFrom').and.callThrough();
+            loadFromPreferencesSpy = vi.spyOn(preferencesStore, 'loadFrom');
             localStorage.clear();
             sut.cloneSelected();
         });
@@ -158,6 +161,132 @@ describe('Managed Schedules', () => {
         });
     });
 
+    describe('Clone rebreather dive', () => {
+        const cloned = (): DiveSchedule => schedules.dives[schedules.dives.length - 1];
+
+        it('Copies pSCR options', () => {
+            const options = schedules.selected.optionsService;
+            options.circuit = CircuitType.pscr;
+            options.injectionRatio = 12;
+            options.metabolicO2 = 1.5;
+
+            sut.cloneSelected();
+
+            expect(cloned()).not.toBe(schedules.dives[0]);
+            expect(cloned().optionsService.getOptions().rebreather).toEqual(options.getOptions().rebreather);
+        });
+
+        it('Copies mCCR options and tanks', () => {
+            const source = schedules.selected;
+            source.tanksService.prepareForClosedCircuit();
+            const options = source.optionsService;
+            options.circuit = CircuitType.mccr;
+            options.setpoint = 1.1;
+            options.o2Flow = 1.2;
+            options.loopVolume = 5;
+            options.metabolicO2 = 1.4;
+
+            sut.cloneSelected();
+
+            const clonedRebreather = cloned().optionsService.getOptions().rebreather;
+            expect(clonedRebreather).toEqual(options.getOptions().rebreather);
+            expect(clonedRebreather).not.toBe(options.getOptions().rebreather);
+            const oxygen = cloned().tanksService.oxygenTank;
+            expect(oxygen?.tank.gas.compositionEquals(StandardGases.oxygen)).toBe(true);
+        });
+
+        it('Clone keeps own options', () => {
+            const options = schedules.selected.optionsService;
+            options.circuit = CircuitType.pscr;
+            sut.cloneSelected();
+
+            cloned().optionsService.injectionRatio = 15;
+
+            expect(options.injectionRatio).toBe(8);
+        });
+    });
+
+    describe('Clone dive and extend deepest segment', () => {
+        const fiveMinutes = 300;
+        let source: DiveSchedule;
+        let sourceDepth: number;
+        let sourceBottomTime: number;
+
+        const added = (): DiveSchedule => schedules.dives[1];
+        const bottomTime = (dive: DiveSchedule): number => dive.depths.segments[1].duration;
+
+        beforeEach(() => {
+            localStorage.clear();
+            source = schedules.selected;
+            sourceDepth = source.depths.plannedDepthMeters;
+            sourceBottomTime = bottomTime(source);
+            savePreferencesSpy.mockClear();
+        });
+
+        const assertSourceNotChanged = () => {
+            expect(source.depths.plannedDepthMeters).toBe(sourceDepth);
+            expect(bottomTime(source)).toBe(sourceBottomTime);
+        };
+
+        const assertAddedAndSelected = () => {
+            expect(schedules.length).toBe(2);
+            expect(schedules.selected).toBe(added());
+        };
+
+        describe('Deeper', () => {
+            beforeEach(() => sut.cloneSelectedDeeper());
+
+            it('Adds new selected dive', () => assertAddedAndSelected());
+
+            it('Does not change source dive', () => assertSourceNotChanged());
+
+            it('Adds 5 m to the new dive only', () => {
+                expect(added().depths.plannedDepthMeters).toBe(sourceDepth + 5);
+                expect(bottomTime(added())).toBe(sourceBottomTime);
+            });
+
+            it('Saves preferences', () => {
+                expect(savePreferencesSpy).toHaveBeenCalled();
+            });
+        });
+
+        describe('Longer', () => {
+            beforeEach(() => sut.cloneSelectedLonger());
+
+            it('Adds new selected dive', () => assertAddedAndSelected());
+
+            it('Does not change source dive', () => assertSourceNotChanged());
+
+            it('Adds 5 minutes to the new dive only', () => {
+                expect(added().depths.plannedDepthMeters).toBe(sourceDepth);
+                expect(bottomTime(added())).toBe(sourceBottomTime + fiveMinutes);
+            });
+        });
+
+        describe('Deeper and longer', () => {
+            beforeEach(() => sut.cloneSelectedDeeperAndLonger());
+
+            it('Adds new selected dive', () => assertAddedAndSelected());
+
+            it('Does not change source dive', () => assertSourceNotChanged());
+
+            it('Adds 5 m and 5 minutes to the new dive only', () => {
+                expect(added().depths.plannedDepthMeters).toBe(sourceDepth + 5);
+                expect(bottomTime(added())).toBe(sourceBottomTime + fiveMinutes);
+            });
+
+            it('Recalculates the new dive', () => {
+                expect(dispatcherSpy).toHaveBeenCalledWith(added().depths);
+            });
+        });
+
+        it('Adds 15 ft in imperial units', inject([UnitConversion], (units: UnitConversion) => {
+            units.imperialUnits = true;
+            sut.cloneSelectedDeeper();
+            expect(added().depths.plannedDepthMeters).toBeCloseTo(sourceDepth + 4.572, 6);
+        }));
+    });
+
     describe('Remove dive', () => {
         let scheduleRemoveSpy: Spy<(d: DiveSchedule) => void>;
         let depthChangedSpy: Spy<() => void>;
@@ -168,10 +297,10 @@ describe('Managed Schedules', () => {
             sut.add();
             sut.add();
 
-            savePreferencesSpy.calls.reset();
-            scheduleRemoveSpy = spyOn(schedules, 'remove').and.callThrough();
+            savePreferencesSpy.mockClear();
+            scheduleRemoveSpy = vi.spyOn(schedules, 'remove');
             const dispatcher = TestBed.inject(ReloadDispatcher);
-            depthChangedSpy = spyOn(dispatcher, 'sendDepthChanged').and.callThrough();
+            depthChangedSpy = vi.spyOn(dispatcher, 'sendDepthChanged');
             toRemove = schedules.dives[2];
             sut.remove(toRemove);
         });
@@ -215,7 +344,7 @@ describe('Managed Schedules', () => {
 
     describe('Save dive as default', () => {
         it('Calls save preferences with selected dive', () => {
-            const saveDefaultSpy = spyOn(preferencesStore, 'saveDefault').and.callThrough();
+            const saveDefaultSpy = vi.spyOn(preferencesStore, 'saveDefault');
             sut.add();
             const secondDive = schedules.dives[1];
             schedules.selected = secondDive;

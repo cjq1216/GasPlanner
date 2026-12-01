@@ -1,0 +1,2487 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-themes="xiaohongshu-white,nord">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Dugong Gas Planner · 项目分享 Deck</title>
+<style>
+/* === fonts.css (inlined) === */
+/* html-ppt :: shared webfonts */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@200;300;400;500;600;700;800;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@200;300;400;500;600;700;900&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@300;400;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Playfair+Display:ital,wght@0,400;0,600;0,800;1,400&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@300;400;500;600;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;700&display=swap');
+@import url('https://fonts.googleapis.com/css2?family=Archivo+Black&display=swap');
+
+</style>
+<style>
+/* === base.css (inlined) === */
+/* html-ppt :: base.css — reset + shared tokens + layout primitives */
+/* Default tokens. Themes in assets/themes/*.css override the :root block. */
+:root {
+  --bg: #ffffff;
+  --bg-soft: #f7f7f8;
+  --surface: #ffffff;
+  --surface-2: #f2f2f4;
+  --border: rgba(0,0,0,.08);
+  --border-strong: rgba(0,0,0,.16);
+  --text-1: #111216;
+  --text-2: #55596a;
+  --text-3: #8a8f9e;
+  --accent: #3b6cff;
+  --accent-2: #7a5cff;
+  --accent-3: #ff5c8a;
+  --good: #1aaf6c;
+  --warn: #f5a524;
+  --bad:  #e0445a;
+  --grad: linear-gradient(135deg,#3b6cff,#7a5cff 55%,#ff5c8a);
+  --grad-soft: linear-gradient(135deg,#eef2ff,#f5ecff 55%,#ffeef5);
+  --radius: 18px;
+  --radius-sm: 12px;
+  --radius-lg: 26px;
+  --shadow: 0 10px 30px rgba(18,24,40,.08), 0 2px 6px rgba(18,24,40,.04);
+  --shadow-lg: 0 24px 60px rgba(18,24,40,.14), 0 6px 16px rgba(18,24,40,.06);
+  --font-sans: 'Inter','Noto Sans SC',-apple-system,BlinkMacSystemFont,Helvetica,Arial,sans-serif;
+  --font-serif: 'Playfair Display','Noto Serif SC',Georgia,serif;
+  --font-mono: 'JetBrains Mono','IBM Plex Mono',SFMono-Regular,Menlo,monospace;
+  --font-display: var(--font-sans);
+  --letter-tight: -.03em;
+  --letter-normal: -.01em;
+  --ease: cubic-bezier(.4,0,.2,1);
+}
+
+*,*::before,*::after{box-sizing:border-box}
+html,body{margin:0;padding:0;background:var(--bg);color:var(--text-1);
+  font-family:var(--font-sans);font-weight:400;line-height:1.6;
+  -webkit-font-smoothing:antialiased;-moz-osx-font-smoothing:grayscale;
+  letter-spacing:var(--letter-normal)}
+img,svg,video{max-width:100%;display:block}
+a{color:var(--accent);text-decoration:none}
+a:hover{text-decoration:underline}
+code,kbd,pre,samp{font-family:var(--font-mono)}
+
+/* ================= SLIDE SYSTEM ================= */
+.deck{position:relative;width:100vw;height:100vh;overflow:hidden;background:var(--bg)}
+.slide{
+  position:absolute;inset:0;
+  display:flex;flex-direction:column;justify-content:center;
+  padding:72px 96px;
+  box-sizing:border-box;
+  opacity:0;pointer-events:none;
+  transition:opacity .5s var(--ease), transform .5s var(--ease);
+  transform:translateX(30px);
+  overflow:hidden;
+}
+.slide.is-active{opacity:1;pointer-events:auto;transform:translateX(0);z-index:2}
+.slide.is-prev{transform:translateX(-30px)}
+
+/* single-page standalone (used when a layout file is opened directly) */
+body.single .slide{position:relative;width:100vw;height:100vh;opacity:1;transform:none;pointer-events:auto}
+
+/* ================= TYPOGRAPHY ================= */
+.eyebrow{font-size:13px;font-weight:500;letter-spacing:.16em;text-transform:uppercase;color:var(--text-3)}
+.kicker{font-size:14px;font-weight:600;color:var(--accent);letter-spacing:.08em;text-transform:uppercase}
+h1.title,.h1{font-family:var(--font-display);font-size:72px;line-height:1.05;font-weight:800;letter-spacing:var(--letter-tight);margin:0 0 18px;color:var(--text-1)}
+h2.title,.h2{font-family:var(--font-display);font-size:54px;line-height:1.1;font-weight:700;letter-spacing:var(--letter-tight);margin:0 0 14px}
+h3,.h3{font-size:32px;line-height:1.2;font-weight:600;letter-spacing:var(--letter-normal);margin:0 0 10px}
+h4,.h4{font-size:22px;line-height:1.3;font-weight:600;margin:0 0 8px}
+.lede{font-size:22px;line-height:1.55;color:var(--text-2);font-weight:300;max-width:62ch}
+.dim{color:var(--text-2)}
+.dim2{color:var(--text-3)}
+.mono{font-family:var(--font-mono)}
+.serif{font-family:var(--font-serif)}
+.gradient-text{background:var(--grad);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent}
+
+/* ================= LAYOUT PRIMITIVES ================= */
+.stack>*+*{margin-top:14px}
+.row{display:flex;gap:24px;align-items:center}
+.row.wrap{flex-wrap:wrap}
+.grid{display:grid;gap:24px}
+.g2{grid-template-columns:repeat(2,1fr)}
+.g3{grid-template-columns:repeat(3,1fr)}
+.g4{grid-template-columns:repeat(4,1fr)}
+.center{display:flex;align-items:center;justify-content:center;text-align:center}
+.fill{flex:1}
+.sp-t{padding-top:24px}.sp-b{padding-bottom:24px}
+.mt-s{margin-top:8px}.mt-m{margin-top:18px}.mt-l{margin-top:32px}
+.mb-s{margin-bottom:8px}.mb-m{margin-bottom:18px}.mb-l{margin-bottom:32px}
+
+/* ================= CARDS ================= */
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);
+  padding:26px 28px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.card-soft{background:var(--surface-2);border:1px solid var(--border)}
+.card-outline{background:transparent;border:1.5px solid var(--border-strong);box-shadow:none}
+.card-accent{background:var(--surface);border-top:3px solid var(--accent)}
+.card-hover{transition:transform .3s var(--ease),box-shadow .3s var(--ease)}
+.card-hover:hover{transform:translateY(-4px);box-shadow:var(--shadow-lg)}
+
+.pill{display:inline-block;padding:4px 12px;border-radius:999px;font-size:12px;font-weight:500;
+  background:var(--surface-2);color:var(--text-2);border:1px solid var(--border)}
+.pill-accent{background:color-mix(in srgb,var(--accent) 12%,transparent);color:var(--accent);border-color:color-mix(in srgb,var(--accent) 28%,transparent)}
+
+/* ================= BARS / DIVIDERS ================= */
+.divider{height:1px;background:var(--border);width:100%}
+.divider-accent{height:3px;width:72px;background:var(--accent);border-radius:2px}
+
+/* ================= CHROME (header/footer/progress) ================= */
+.deck-header{position:absolute;top:24px;left:40px;right:40px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text-3);letter-spacing:.12em;text-transform:uppercase;z-index:10;pointer-events:none}
+.deck-footer{position:absolute;bottom:24px;left:40px;right:40px;display:flex;align-items:center;justify-content:space-between;
+  font-size:12px;color:var(--text-3);z-index:10;pointer-events:none}
+.slide-number::before{content:attr(data-current)}
+.slide-number::after{content:" / " attr(data-total)}
+.progress-bar{position:fixed;left:0;right:0;bottom:0;height:3px;background:transparent;z-index:20}
+.progress-bar > span{display:block;height:100%;width:0;background:var(--accent);transition:width .3s var(--ease)}
+
+/* ================= PRESENTER / OVERVIEW ================= */
+.notes{display:none!important}
+.notes-overlay{position:fixed;inset:auto 0 0 0;max-height:42vh;background:rgba(20,22,30,.95);color:#e8ebf4;
+  padding:20px 32px;font-size:16px;line-height:1.6;border-top:1px solid rgba(255,255,255,.1);transform:translateY(100%);
+  transition:transform .3s var(--ease);z-index:40;overflow:auto;font-family:var(--font-sans)}
+.notes-overlay.open{transform:translateY(0)}
+.overview{position:fixed;inset:0;background:rgba(10,12,18,.92);backdrop-filter:blur(12px);z-index:50;
+  display:none;padding:40px;overflow:auto}
+.overview.open{display:grid;grid-template-columns:repeat(4,1fr);gap:20px;align-content:start}
+.overview .thumb{background:var(--surface);border:1px solid var(--border);border-radius:12px;
+  aspect-ratio:16/9;overflow:hidden;cursor:pointer;position:relative;color:var(--text-1);padding:16px;
+  font-size:11px;transition:transform .2s var(--ease)}
+.overview .thumb:hover{transform:scale(1.04)}
+.overview .thumb .n{position:absolute;top:8px;left:10px;font-weight:700;font-size:14px;color:var(--text-3)}
+.overview .thumb .t{position:absolute;bottom:10px;left:14px;right:14px;font-weight:600;color:var(--text-1)}
+
+/* ================= PRESENTER VIEW ================= */
+/* Presenter view opens in a separate popup window (S key).
+ * All presenter styles are self-contained in the popup HTML generated by runtime.js.
+ * The audience window (this file) is NOT affected — it stays as normal deck view.
+ * Only the .notes class below is needed to hide speaker notes from audience. */
+
+/* ================= UTILITY ================= */
+.hidden{display:none!important}
+.nowrap{white-space:nowrap}
+.tr{text-align:right}.tc{text-align:center}.tl{text-align:left}
+.uppercase{text-transform:uppercase;letter-spacing:.12em}
+
+/* ================= PRINT ================= */
+@media print{
+  .slide{position:relative;opacity:1!important;transform:none!important;page-break-after:always;height:100vh}
+  .deck-header,.deck-footer,.progress-bar,.notes-overlay,.overview{display:none!important}
+}
+
+</style>
+<style>
+/* === animations/animations.css (inlined) === */
+/* html-ppt :: animations.css
+ * Apply by adding class="anim-<name>" or data-anim="<name>".
+ * Durations are deliberately snappy; tweak --anim-dur per element.
+ */
+:root{--anim-dur:.7s;--anim-ease:cubic-bezier(.4,0,.2,1)}
+
+/* ---------- FADE DIRECTIONALS ---------- */
+@keyframes kf-fade-up{from{opacity:0;transform:translateY(32px)}to{opacity:1;transform:none}}
+@keyframes kf-fade-down{from{opacity:0;transform:translateY(-32px)}to{opacity:1;transform:none}}
+@keyframes kf-fade-left{from{opacity:0;transform:translateX(-40px)}to{opacity:1;transform:none}}
+@keyframes kf-fade-right{from{opacity:0;transform:translateX(40px)}to{opacity:1;transform:none}}
+.anim-fade-up{animation:kf-fade-up var(--anim-dur) var(--anim-ease) both}
+.anim-fade-down{animation:kf-fade-down var(--anim-dur) var(--anim-ease) both}
+.anim-fade-left{animation:kf-fade-left var(--anim-dur) var(--anim-ease) both}
+.anim-fade-right{animation:kf-fade-right var(--anim-dur) var(--anim-ease) both}
+
+/* ---------- RISE / DROP / ZOOM / BLUR / GLITCH ---------- */
+@keyframes kf-rise{from{opacity:0;transform:translateY(60px) scale(.97);filter:blur(6px)}to{opacity:1;transform:none;filter:none}}
+@keyframes kf-drop{from{opacity:0;transform:translateY(-60px) scale(.97)}to{opacity:1;transform:none}}
+@keyframes kf-zoom{0%{opacity:0;transform:scale(.6)}60%{transform:scale(1.04)}100%{opacity:1;transform:scale(1)}}
+@keyframes kf-blur{from{opacity:0;filter:blur(18px)}to{opacity:1;filter:none}}
+@keyframes kf-glitch{0%{opacity:0;transform:translateX(0);clip-path:inset(0 0 0 0)}
+  20%{opacity:1;transform:translateX(-6px);clip-path:inset(20% 0 30% 0)}
+  40%{transform:translateX(4px);clip-path:inset(50% 0 10% 0)}
+  60%{transform:translateX(-3px);clip-path:inset(10% 0 60% 0)}
+  80%{transform:translateX(2px);clip-path:inset(0 0 0 0)}
+  100%{opacity:1;transform:none}}
+.anim-rise-in{animation:kf-rise .9s var(--anim-ease) both}
+.anim-drop-in{animation:kf-drop .8s var(--anim-ease) both}
+.anim-zoom-pop{animation:kf-zoom .7s cubic-bezier(.22,1.3,.36,1) both}
+.anim-blur-in{animation:kf-blur .8s var(--anim-ease) both}
+.anim-glitch-in{animation:kf-glitch .8s steps(5,end) both}
+
+/* ---------- TYPEWRITER ---------- */
+.anim-typewriter{display:inline-block;overflow:hidden;white-space:nowrap;border-right:2px solid currentColor;
+  width:0;animation:kf-type 2.4s steps(40,end) forwards, kf-caret 1s step-end infinite}
+@keyframes kf-type{to{width:100%}}
+@keyframes kf-caret{50%{border-color:transparent}}
+
+/* ---------- GLOW / SHIMMER / GRADIENT-FLOW ---------- */
+@keyframes kf-neon{0%,100%{text-shadow:0 0 8px var(--accent),0 0 20px var(--accent)}
+  50%{text-shadow:0 0 16px var(--accent),0 0 40px var(--accent),0 0 80px var(--accent)}}
+.anim-neon-glow{animation:kf-neon 2s ease-in-out infinite}
+
+.anim-shimmer-sweep{position:relative;overflow:hidden}
+.anim-shimmer-sweep::after{content:"";position:absolute;inset:0;
+  background:linear-gradient(110deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%);
+  transform:translateX(-100%);animation:kf-shimmer 2.4s var(--anim-ease) infinite}
+@keyframes kf-shimmer{to{transform:translateX(100%)}}
+
+.anim-gradient-flow{background:linear-gradient(90deg,var(--accent),var(--accent-2,var(--accent)),var(--accent-3,var(--accent)),var(--accent));
+  background-size:300% 100%;-webkit-background-clip:text;background-clip:text;color:transparent;-webkit-text-fill-color:transparent;
+  animation:kf-gradflow 4s linear infinite}
+@keyframes kf-gradflow{to{background-position:300% 0}}
+
+/* ---------- STAGGER LIST ---------- */
+.anim-stagger-list > *{opacity:0;animation:kf-rise .65s var(--anim-ease) both}
+.anim-stagger-list > *:nth-child(1){animation-delay:.05s}
+.anim-stagger-list > *:nth-child(2){animation-delay:.15s}
+.anim-stagger-list > *:nth-child(3){animation-delay:.25s}
+.anim-stagger-list > *:nth-child(4){animation-delay:.35s}
+.anim-stagger-list > *:nth-child(5){animation-delay:.45s}
+.anim-stagger-list > *:nth-child(6){animation-delay:.55s}
+.anim-stagger-list > *:nth-child(7){animation-delay:.65s}
+.anim-stagger-list > *:nth-child(8){animation-delay:.75s}
+.anim-stagger-list > *:nth-child(n+9){animation-delay:.85s}
+
+/* ---------- COUNTER-UP (JS-driven, marker class only) ---------- */
+.counter{font-variant-numeric:tabular-nums}
+
+/* ---------- SVG PATH DRAW ---------- */
+.anim-path-draw path,.anim-path-draw line,.anim-path-draw polyline,.anim-path-draw circle,.anim-path-draw rect{
+  stroke-dasharray:1000;stroke-dashoffset:1000;animation:kf-draw 2s var(--anim-ease) forwards}
+@keyframes kf-draw{to{stroke-dashoffset:0}}
+
+/* ---------- PARALLAX TILT (hover) ---------- */
+.anim-parallax-tilt{transform-style:preserve-3d;transition:transform .4s var(--anim-ease)}
+.anim-parallax-tilt:hover{transform:perspective(900px) rotateX(6deg) rotateY(-8deg) translateZ(10px)}
+
+/* ---------- CARD FLIP 3D ---------- */
+@keyframes kf-flip{from{transform:perspective(1200px) rotateY(-90deg);opacity:0}
+  to{transform:perspective(1200px) rotateY(0);opacity:1}}
+.anim-card-flip-3d{animation:kf-flip .9s var(--anim-ease) both;transform-style:preserve-3d;backface-visibility:hidden}
+
+/* ---------- CUBE ROTATE 3D ---------- */
+@keyframes kf-cube{from{transform:perspective(1200px) rotateX(20deg) rotateY(-90deg) translateZ(-200px);opacity:0}
+  to{transform:perspective(1200px) rotateX(0) rotateY(0) translateZ(0);opacity:1}}
+.anim-cube-rotate-3d{animation:kf-cube 1s var(--anim-ease) both}
+
+/* ---------- PAGE TURN 3D ---------- */
+@keyframes kf-pageturn{from{transform:perspective(1600px) rotateY(-85deg);transform-origin:left center;opacity:0}
+  to{transform:perspective(1600px) rotateY(0);opacity:1}}
+.anim-page-turn-3d{animation:kf-pageturn 1s var(--anim-ease) both;transform-origin:left center}
+
+/* ---------- PERSPECTIVE ZOOM ---------- */
+@keyframes kf-pzoom{from{opacity:0;transform:perspective(1400px) translateZ(-400px) rotateX(12deg)}
+  to{opacity:1;transform:none}}
+.anim-perspective-zoom{animation:kf-pzoom 1s var(--anim-ease) both}
+
+/* ---------- MARQUEE SCROLL ---------- */
+.anim-marquee-scroll{display:flex;gap:48px;white-space:nowrap;animation:kf-marquee 20s linear infinite}
+@keyframes kf-marquee{from{transform:translateX(0)}to{transform:translateX(-50%)}}
+
+/* ---------- KEN BURNS ---------- */
+@keyframes kf-kenburns{0%{transform:scale(1) translate(0,0)}100%{transform:scale(1.15) translate(-2%,-1%)}}
+.anim-kenburns{animation:kf-kenburns 14s ease-in-out infinite alternate}
+
+/* ---------- CONFETTI BURST (pseudo — pure CSS sparkles) ---------- */
+.anim-confetti-burst{position:relative}
+.anim-confetti-burst::before,.anim-confetti-burst::after{
+  content:"";position:absolute;top:50%;left:50%;width:8px;height:8px;border-radius:50%;
+  background:var(--accent);box-shadow:
+    20px -30px 0 var(--accent-2,var(--accent)),-25px -20px 0 var(--accent-3,var(--accent)),
+    30px 20px 0 var(--good,#1aaf6c),-30px 25px 0 var(--warn,#f5a524),
+    40px -10px 0 var(--bad,#e0445a),-45px 0 0 var(--accent),
+    10px 40px 0 var(--accent-2,var(--accent)),-15px -40px 0 var(--accent-3,var(--accent));
+  opacity:0;animation:kf-confetti 1.2s var(--anim-ease) forwards}
+.anim-confetti-burst::after{animation-delay:.15s;transform:rotate(45deg)}
+@keyframes kf-confetti{0%{opacity:0;transform:scale(.2)}30%{opacity:1}100%{opacity:0;transform:scale(2.2)}}
+
+/* ---------- SPOTLIGHT ---------- */
+@keyframes kf-spot{0%{clip-path:circle(0% at 50% 50%)}100%{clip-path:circle(140% at 50% 50%)}}
+.anim-spotlight{animation:kf-spot 1.1s var(--anim-ease) both}
+
+/* ---------- MORPH SHAPE (SVG) ---------- */
+.anim-morph-shape path{animation:kf-morph 6s ease-in-out infinite alternate}
+@keyframes kf-morph{0%{d:path("M60,120 Q120,20 180,120 T300,120")}
+  100%{d:path("M60,120 Q120,220 180,120 T300,120")}}
+
+/* ---------- RIPPLE REVEAL ---------- */
+@keyframes kf-ripple{0%{clip-path:circle(0% at 20% 80%);opacity:.4}
+  100%{clip-path:circle(160% at 20% 80%);opacity:1}}
+.anim-ripple-reveal{animation:kf-ripple 1.2s var(--anim-ease) both}
+
+/* reduced motion */
+@media (prefers-reduced-motion: reduce){
+  [class*="anim-"]{animation:none!important;transition:none!important}
+}
+
+</style>
+<link rel="stylesheet" id="theme-link" href="data:text/css;base64,LyogdGhlbWU6IHhpYW9ob25nc2h1LXdoaXRlIOKAlCDlsI/nuqLkuabnmb3lupXpq5jnuqfmhJ8gKi8NCjpyb290ew0KICAtLWJnOiNmZmZkZmI7LS1iZy1zb2Z0OiNmZmY2ZjE7LS1zdXJmYWNlOiNmZmZmZmY7LS1zdXJmYWNlLTI6I2ZmZjFlYTsNCiAgLS1ib3JkZXI6cmdiYSg2MCwzMCwyMCwuMSk7LS1ib3JkZXItc3Ryb25nOnJnYmEoNjAsMzAsMjAsLjIyKTsNCiAgLS10ZXh0LTE6IzFhMTIxMDstLXRleHQtMjojNGYzYTMyOy0tdGV4dC0zOiNhMDhkODU7DQogIC0tYWNjZW50OiNmZjI3NDI7LS1hY2NlbnQtMjojZmY3YTkwOy0tYWNjZW50LTM6I2ZmYjM4YTsNCiAgLS1nb29kOiMzYmE1NWM7LS13YXJuOiNmNWE1MjQ7LS1iYWQ6I2ZmMjc0MjsNCiAgLS1ncmFkOmxpbmVhci1ncmFkaWVudCgxMzVkZWcsI2ZmMjc0MiwjZmY3YTkwIDU1JSwjZmZiMzhhKTsNCiAgLS1ncmFkLXNvZnQ6bGluZWFyLWdyYWRpZW50KDEzNWRlZywjZmZmNmYxLCNmZmVhZTApOw0KICAtLXJhZGl1czoyMHB4Oy0tcmFkaXVzLXNtOjE0cHg7LS1yYWRpdXMtbGc6MjhweDsNCiAgLS1zaGFkb3c6MCAxMnB4IDMwcHggcmdiYSgyNTUsMzksNjYsLjA4KTsNCiAgLS1zaGFkb3ctbGc6MCAyNHB4IDYwcHggcmdiYSgyNTUsMzksNjYsLjE0KTsNCiAgLS1mb250LXNhbnM6J05vdG8gU2FucyBTQycsJ0ludGVyJyxzYW5zLXNlcmlmOw0KICAtLWZvbnQtZGlzcGxheTonTm90byBTZXJpZiBTQycsJ1BsYXlmYWlyIERpc3BsYXknLHNlcmlmOw0KICAtLWxldHRlci10aWdodDotLjAyZW07DQp9DQo=">
+<script>
+window.__THEMES__ = {
+  'xiaohongshu-white': 'data:text/css;base64,LyogdGhlbWU6IHhpYW9ob25nc2h1LXdoaXRlIOKAlCDlsI/nuqLkuabnmb3lupXpq5jnuqfmhJ8gKi8NCjpyb290ew0KICAtLWJnOiNmZmZkZmI7LS1iZy1zb2Z0OiNmZmY2ZjE7LS1zdXJmYWNlOiNmZmZmZmY7LS1zdXJmYWNlLTI6I2ZmZjFlYTsNCiAgLS1ib3JkZXI6cmdiYSg2MCwzMCwyMCwuMSk7LS1ib3JkZXItc3Ryb25nOnJnYmEoNjAsMzAsMjAsLjIyKTsNCiAgLS10ZXh0LTE6IzFhMTIxMDstLXRleHQtMjojNGYzYTMyOy0tdGV4dC0zOiNhMDhkODU7DQogIC0tYWNjZW50OiNmZjI3NDI7LS1hY2NlbnQtMjojZmY3YTkwOy0tYWNjZW50LTM6I2ZmYjM4YTsNCiAgLS1nb29kOiMzYmE1NWM7LS13YXJuOiNmNWE1MjQ7LS1iYWQ6I2ZmMjc0MjsNCiAgLS1ncmFkOmxpbmVhci1ncmFkaWVudCgxMzVkZWcsI2ZmMjc0MiwjZmY3YTkwIDU1JSwjZmZiMzhhKTsNCiAgLS1ncmFkLXNvZnQ6bGluZWFyLWdyYWRpZW50KDEzNWRlZywjZmZmNmYxLCNmZmVhZTApOw0KICAtLXJhZGl1czoyMHB4Oy0tcmFkaXVzLXNtOjE0cHg7LS1yYWRpdXMtbGc6MjhweDsNCiAgLS1zaGFkb3c6MCAxMnB4IDMwcHggcmdiYSgyNTUsMzksNjYsLjA4KTsNCiAgLS1zaGFkb3ctbGc6MCAyNHB4IDYwcHggcmdiYSgyNTUsMzksNjYsLjE0KTsNCiAgLS1mb250LXNhbnM6J05vdG8gU2FucyBTQycsJ0ludGVyJyxzYW5zLXNlcmlmOw0KICAtLWZvbnQtZGlzcGxheTonTm90byBTZXJpZiBTQycsJ1BsYXlmYWlyIERpc3BsYXknLHNlcmlmOw0KICAtLWxldHRlci10aWdodDotLjAyZW07DQp9DQo=',
+  'nord': 'data:text/css;base64,LyogdGhlbWU6IG5vcmQgKi8NCjpyb290ew0KICAtLWJnOiMyZTM0NDA7LS1iZy1zb2Z0OiMyNzJiMzU7LS1zdXJmYWNlOiMzYjQyNTI7LS1zdXJmYWNlLTI6IzQzNGM1ZTsNCiAgLS1ib3JkZXI6cmdiYSgyMzYsMjM5LDI0NCwuMTIpOy0tYm9yZGVyLXN0cm9uZzpyZ2JhKDIzNiwyMzksMjQ0LC4yNCk7DQogIC0tdGV4dC0xOiNlY2VmZjQ7LS10ZXh0LTI6I2Q4ZGVlOTstLXRleHQtMzojN2I4Mzk0Ow0KICAtLWFjY2VudDojODhjMGQwOy0tYWNjZW50LTI6IzgxYTFjMTstLWFjY2VudC0zOiNiNDhlYWQ7DQogIC0tZ29vZDojYTNiZThjOy0td2FybjojZWJjYjhiOy0tYmFkOiNiZjYxNmE7DQogIC0tZ3JhZDpsaW5lYXItZ3JhZGllbnQoMTM1ZGVnLCM4OGMwZDAsIzgxYTFjMSA1MCUsI2I0OGVhZCk7DQogIC0tZ3JhZC1zb2Z0OmxpbmVhci1ncmFkaWVudCgxMzVkZWcsIzNiNDI1MiwjNDM0YzVlKTsNCiAgLS1yYWRpdXM6MTJweDstLXJhZGl1cy1zbTo4cHg7LS1yYWRpdXMtbGc6MjBweDsNCiAgLS1zaGFkb3c6MCAxMHB4IDMwcHggcmdiYSgwLDAsMCwuMzUpOw0KICAtLXNoYWRvdy1sZzowIDIycHggNjBweCByZ2JhKDAsMCwwLC41KTsNCiAgLS1mb250LXNhbnM6J0ludGVyJywnTm90byBTYW5zIFNDJyxzYW5zLXNlcmlmOw0KfQ0K'
+};
+</script>
+<style>
+/* === style.css (inlined) === */
+/* tpl-presenter-mode-reveal · scoped styles
+ * Dugong Gas Planner 分享 deck。基于 presenter-mode-reveal 模板 + xiaohongshu-white 主题。
+ * Inherits tokens from active theme. Minimal overrides — focus is on content + notes structure.
+ */
+
+.tpl-presenter-mode-reveal .slide {
+  padding: 64px 88px;
+}
+
+.tpl-presenter-mode-reveal .kicker {
+  font-family: var(--font-mono, monospace);
+  font-size: 13px;
+  color: var(--text-3);
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin: 0 0 16px 0;
+}
+
+.tpl-presenter-mode-reveal .h1 {
+  font-size: clamp(40px, 5.2vw, 72px);
+  line-height: 1.1;
+  letter-spacing: -0.02em;
+  margin: 0 0 22px 0;
+  color: var(--text-1);
+}
+
+.tpl-presenter-mode-reveal .h2 {
+  font-size: clamp(28px, 3.4vw, 44px);
+  line-height: 1.2;
+  letter-spacing: -0.01em;
+  margin: 0 0 24px 0;
+  color: var(--text-1);
+}
+
+.tpl-presenter-mode-reveal .h3 {
+  font-size: 22px;
+  line-height: 1.3;
+  font-weight: 600;
+  margin: 0 0 12px 0;
+  color: var(--text-1);
+}
+
+.tpl-presenter-mode-reveal .lede {
+  font-size: 19px;
+  line-height: 1.55;
+  color: var(--text-2);
+}
+
+.tpl-presenter-mode-reveal .mono {
+  font-family: var(--font-mono, monospace);
+  font-size: 0.9em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: var(--surface-2);
+  color: var(--accent);
+  border: 1px solid var(--border);
+}
+
+/* 主题色块（feature row 数字色，浅色主题下保留饱和度） */
+.tpl-presenter-mode-reveal .blue { color: #2b6cb0; }
+.tpl-presenter-mode-reveal .green { color: #2f855a; }
+.tpl-presenter-mode-reveal .orange { color: #c05621; }
+.tpl-presenter-mode-reveal .purple { color: #6b46c1; }
+.tpl-presenter-mode-reveal .red { color: #c53030; }
+
+.tpl-presenter-mode-reveal .accent {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.tpl-presenter-mode-reveal .gradient-text {
+  background: var(--grad);
+  -webkit-background-clip: text;
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  color: transparent;
+}
+
+.tpl-presenter-mode-reveal .speaker {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
+}
+.tpl-presenter-mode-reveal .speaker .av {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--accent-2));
+}
+.tpl-presenter-mode-reveal .speaker b {
+  display: block;
+  font-size: 16px;
+  color: var(--text-1);
+}
+.tpl-presenter-mode-reveal .speaker span {
+  font-size: 13px;
+  color: var(--text-3);
+}
+
+/* ===== Agenda rows ===== */
+.tpl-presenter-mode-reveal .agenda-row {
+  display: grid;
+  grid-template-columns: 56px 1fr auto;
+  gap: 16px;
+  align-items: center;
+  padding: 12px 18px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  margin-bottom: 10px;
+  background: var(--surface);
+}
+.tpl-presenter-mode-reveal .agenda-row .num {
+  font-family: var(--font-mono, monospace);
+  font-size: 14px;
+  color: var(--accent);
+  font-weight: 700;
+}
+.tpl-presenter-mode-reveal .agenda-row .t {
+  font-size: 17px;
+  font-weight: 500;
+  color: var(--text-1);
+}
+.tpl-presenter-mode-reveal .agenda-row .d {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--text-3);
+}
+
+/* ===== Cards ===== */
+.tpl-presenter-mode-reveal .card {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  padding: 22px 24px;
+  box-shadow: var(--shadow);
+}
+.tpl-presenter-mode-reveal .card-accent {
+  border-top: 3px solid var(--accent);
+}
+.tpl-presenter-mode-reveal .card h4 {
+  margin: 0 0 10px 0;
+  font-size: 18px;
+  color: var(--text-1);
+}
+.tpl-presenter-mode-reveal .card .dim {
+  color: var(--text-2);
+  font-size: 14px;
+  line-height: 1.6;
+  margin: 0;
+}
+.tpl-presenter-mode-reveal .card ul {
+  margin: 8px 0 0 0;
+  padding-left: 18px;
+}
+.tpl-presenter-mode-reveal .card ul li {
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.6;
+  margin-bottom: 4px;
+}
+
+/* ===== Feature rows ===== */
+.tpl-presenter-mode-reveal .feature-row {
+  display: flex;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+.tpl-presenter-mode-reveal .feature-row:last-child { border-bottom: none; }
+.tpl-presenter-mode-reveal .feature-row .num {
+  font-size: 24px;
+  font-weight: 700;
+  line-height: 1;
+  flex-shrink: 0;
+}
+.tpl-presenter-mode-reveal .feature-row b {
+  display: block;
+  font-size: 17px;
+  margin-bottom: 4px;
+  color: var(--text-1);
+}
+.tpl-presenter-mode-reveal .feature-row .dim {
+  font-size: 14px;
+  color: var(--text-2);
+  line-height: 1.55;
+  margin: 0;
+}
+
+/* ===== Rule rows ===== */
+.tpl-presenter-mode-reveal .rule-row {
+  display: grid;
+  grid-template-columns: 56px 1fr;
+  gap: 20px;
+  align-items: start;
+  padding: 16px 20px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  margin-bottom: 12px;
+  background: var(--surface);
+}
+.tpl-presenter-mode-reveal .rule-row .num {
+  font-size: 28px;
+  font-weight: 800;
+  font-family: var(--font-mono, monospace);
+  line-height: 1;
+  color: var(--accent);
+}
+.tpl-presenter-mode-reveal .rule-row b {
+  display: block;
+  font-size: 18px;
+  margin-bottom: 6px;
+  color: var(--text-1);
+}
+.tpl-presenter-mode-reveal .rule-row .dim {
+  font-size: 15px;
+  color: var(--text-2);
+  line-height: 1.6;
+  margin: 0;
+}
+
+/* ===== Code block — 强制深色（代码块在两种主题下都好看） ===== */
+.tpl-presenter-mode-reveal .code-block {
+  background: #0d1117;
+  border: 1px solid #30363d;
+  border-radius: 12px;
+  padding: 20px 26px;
+  font-family: var(--font-mono, "SF Mono", monospace);
+  font-size: 15px;
+  line-height: 1.8;
+  color: #e6edf3;
+  white-space: pre-wrap;
+  text-align: left;
+  box-shadow: var(--shadow);
+}
+.tpl-presenter-mode-reveal .code-block .comment { color: #8b949e; }
+.tpl-presenter-mode-reveal .code-block .cmd { color: #3fb950; font-weight: 600; }
+.tpl-presenter-mode-reveal .code-block .flag { color: #f0883e; }
+.tpl-presenter-mode-reveal .code-block .num { color: #79c0ff; }
+.tpl-presenter-mode-reveal .code-block .str { color: #a5d6ff; }
+.tpl-presenter-mode-reveal .code-block .kw { color: #ff7b72; }
+
+/* ===== Stack / Grid helpers ===== */
+.tpl-presenter-mode-reveal .stack > * + * { margin-top: 0; }
+
+.tpl-presenter-mode-reveal .grid { display: grid; gap: 20px; }
+.tpl-presenter-mode-reveal .grid.g2 { grid-template-columns: 1fr 1fr; }
+.tpl-presenter-mode-reveal .grid.g3 { grid-template-columns: repeat(3, 1fr); }
+.tpl-presenter-mode-reveal .grid.g4 { grid-template-columns: repeat(4, 1fr); }
+
+.tpl-presenter-mode-reveal .mt-s { margin-top: 10px; }
+.tpl-presenter-mode-reveal .mt-m { margin-top: 20px; }
+.tpl-presenter-mode-reveal .mt-l { margin-top: 32px; }
+.tpl-presenter-mode-reveal .tc { text-align: center; }
+
+/* ===== Module divider（章间分隔页） ===== */
+.tpl-presenter-mode-reveal .module-divider {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  align-items: flex-start;
+  padding: 64px 88px;
+  background: linear-gradient(135deg, var(--bg) 0%, var(--surface-2) 100%);
+}
+.tpl-presenter-mode-reveal .module-divider .num {
+  font-family: var(--font-mono, monospace);
+  font-size: 18px;
+  color: var(--accent);
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  margin-bottom: 16px;
+}
+.tpl-presenter-mode-reveal .module-divider h2 {
+  font-size: clamp(36px, 4.4vw, 60px);
+  line-height: 1.1;
+  margin: 0 0 16px 0;
+  color: var(--text-1);
+}
+.tpl-presenter-mode-reveal .module-divider p {
+  font-size: 19px;
+  color: var(--text-2);
+  margin: 0;
+  max-width: 60ch;
+  line-height: 1.6;
+}
+
+/* ===== Comparison table (GF 预设对比) ===== */
+.tpl-presenter-mode-reveal table.gf-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  margin-top: 16px;
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  overflow: hidden;
+  background: var(--surface);
+}
+.tpl-presenter-mode-reveal table.gf-table th {
+  background: var(--surface-2);
+  color: var(--text-1);
+  font-weight: 600;
+  text-align: left;
+  padding: 12px 16px;
+  font-size: 15px;
+  border-bottom: 1px solid var(--border);
+}
+.tpl-presenter-mode-reveal table.gf-table td {
+  padding: 12px 16px;
+  font-size: 14px;
+  color: var(--text-2);
+  border-bottom: 1px solid var(--border);
+}
+.tpl-presenter-mode-reveal table.gf-table tr:last-child td { border-bottom: none; }
+.tpl-presenter-mode-reveal table.gf-table td code {
+  font-family: var(--font-mono, monospace);
+  color: var(--accent);
+  font-size: 14px;
+}
+
+/* ===== 文本块/小标题 ===== */
+.tpl-presenter-mode-reveal .section-label {
+  font-family: var(--font-mono, monospace);
+  font-size: 12px;
+  color: var(--text-3);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  margin-bottom: 6px;
+}
+
+</style>
+</head>
+<body class="tpl-presenter-mode-reveal">
+<div class="deck">
+
+  <!-- ============ MODULE 1: 项目介绍（技术向） ============ -->
+
+  <!-- 1.1 COVER -->
+  <section class="slide" data-title="Cover">
+    <p class="kicker">dugong-gasplanner · 项目分享</p>
+    <h1 class="h1 anim-fade-up" data-anim="fade-up">Dugong Gas Planner<br><span class="gradient-text">不止是一个潜水规划器</span></h1>
+    <p class="lede mt-m">Angular 20 PWA · Bühlmann ZHL-16C · Gradient Factors 深度分享</p>
+    <div class="speaker mt-l">
+      <div class="av"></div>
+      <div><b>楚竣棋</b><span>项目维护者 · 2026/06</span></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">#dugong #scuba #decompression</span>
+      <span class="slide-number" data-current="1" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>大家好，今天跟大家分享一个我自己维护的开源项目——<strong>Dugong Gas Planner</strong>。这是一个面向休闲潜水员的气体规划 Web 应用，目前在 dugong.online 上运行。</p>
+      <p>今天这份分享会有点不一样——我把它做成了<em>三个模块</em>。前两个模块分别面向开发者和潜水员，让不同背景的朋友都能看进去。第三个模块是技术深度分享，我会专门讲<strong>Gradient Factors（梯度因子）</strong>，这是整个项目最核心的算法理论基础。</p>
+      <p>这份 deck 本身也是用 html-ppt 做的，<strong>按 S 可以打开演讲者视图</strong>——左边是当前页预览，右边是下一页、逐字稿、计时器，全部在屏幕上。大家可以观察我讲的过程。</p>
+      <p>今天大概 30-40 分钟，最后留 5-10 分钟答疑。我们开始。</p>
+    </aside>
+  </section>
+
+  <!-- 1.2 AGENDA -->
+  <section class="slide" data-title="Agenda">
+    <p class="kicker">agenda</p>
+    <h2 class="h2">今天要讲的 4 件事</h2>
+    <div class="stack mt-l">
+      <div class="agenda-row"><span class="num">01</span><span class="t">项目介绍（技术向）</span><span class="d">~8 min</span></div>
+      <div class="agenda-row"><span class="num">02</span><span class="t">产品介绍（潜水员视角）</span><span class="d">~6 min</span></div>
+      <div class="agenda-row"><span class="num">03</span><span class="t">深度分享：GF 梯度因子</span><span class="d">~18 min</span></div>
+      <div class="agenda-row"><span class="num">04</span><span class="t">Takeaways + Q&amp;A</span><span class="d">~5 min</span></div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">agenda · 4 模块 · 23 页</span>
+      <span class="slide-number" data-current="2" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>先过一下今天的议程。</p>
+      <p>第一部分<em>项目介绍（技术向）</em>，主要给开发者看。会讲项目背景、技术栈、双项目结构、核心特性、计算器生态。大约 8 分钟。</p>
+      <p>第二部分<em>产品介绍（潜水员视角）</em>，给潜水员看。会讲用户的痛点、核心使用流程、安全机制、离线 PWA、URL 分享。大约 6 分钟。</p>
+      <p>第三部分<em>GF </em>，这是今天的核心。会从减压理论的历史讲起，再到 Bühlmann 模型、M 值、GF 概念、三个预设、实际案例，最后回到我们代码里 GF 是怎么实现的。这部分大概 18 分钟。</p>
+      <p>最后是 Q&amp;A。</p>
+      <p>好，进入第一部分。</p>
+    </aside>
+  </section>
+
+  <!-- 1.3 起源 -->
+  <section class="slide" data-title="Origin">
+    <p class="kicker">// part 01 · 起源</p>
+    <h2 class="h2">为什么叫 <span class="accent">"Dugong"</span>？</h2>
+    <div class="grid g2 mt-l">
+      <div class="card card-accent">
+        <h4>🌊 海牛（儒艮）</h4>
+        <p class="dim">海洋哺乳动物，<strong>名字好念、好记、好输入</strong>。比"减压计算器"这种英文名更有温度。</p>
+        <ul>
+          <li>栖息在温暖海域</li>
+          <li>行动优雅、缓慢、稳定</li>
+          <li>潜水员都认识的好朋友</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>💡 教育潜水员</h4>
+        <p class="dim">项目的初心——<strong>不是取代潜水电脑</strong>，而是帮潜水员<em>理解</em>潜水理论。</p>
+        <ul>
+          <li>把减压公式摆在你面前</li>
+          <li>每一步都能看明白</li>
+          <li>不只给结果，更给过程</li>
+        </ul>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">在线实例：dugong.online</span>
+      <span class="slide-number" data-current="3" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>很多朋友问我为什么叫"Dugong"——这其实是个挺随意但有意义的选择。</p>
+      <p>海牛（儒艮）是一种海洋哺乳动物，潜水员都认识，关键是这个名字<strong>好念、好记、好输入</strong>。如果叫"减压计算器"或者"Bühlmann 在线工具"这种英文名，第一眼就劝退一半人。</p>
+      <p>但命名只是表面。更重要的是项目<em>初心</em>——我们<strong>不是要做个替代潜水电脑的工具</strong>，而是要帮潜水员理解潜水理论。怎么理解？把减压公式、计算过程、每一步的逻辑都摆在你面前。</p>
+      <p>所以你在应用里看到的<strong>不只是"减压 12 分钟"这个结果</strong>，你还能看到"为什么是 12 分钟"、"第一个停留为什么在 9 米而不是 6 米"——这些才是这个项目最想传达的东西。</p>
+      <p>在线实例在 dugong.online，待会儿会反复提到。</p>
+    </aside>
+  </section>
+
+  <!-- 1.4 技术栈 -->
+  <section class="slide" data-title="Stack">
+    <p class="kicker">// part 01 · 技术栈</p>
+    <h2 class="h2">它是用什么<span class="accent">堆</span>起来的？</h2>
+    <div class="grid g3 mt-l">
+      <div class="card card-accent">
+        <h4>Angular 20.3</h4>
+        <p class="dim"><span class="mono">@angular/core ^20.3.16</span><br>主应用框架，standalone 组件，Signals 状态管理。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>scuba-physics 库</h4>
+        <p class="dim"><span class="mono">ng-packagr</span><br>独立发布的 npm 包，<strong>所有减压算法在这里</strong>，与 UI 完全解耦。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>PWA / Service Worker</h4>
+        <p class="dim"><span class="mono">@angular/service-worker</span><br>离线可用，手机/平板装到桌面，跟原生 App 一样。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>RxJS 7.8</h4>
+        <p class="dim">响应式数据流，多个 Subject 串联计算步骤。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>Plotly.js</h4>
+        <p class="dim"><span class="mono">plotly.js-dist ^3.3.1</span><br>剖面图、气体消耗图、组织热力图都靠它。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>Maskito</h4>
+        <p class="dim"><span class="mono">@maskito/angular</span><br>深度/压力输入框的格式校验。</p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">Node.js 24.15.0 · TypeScript 5.8 · Karma + Jasmine</span>
+      <span class="slide-number" data-current="4" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>技术栈我按"对项目的重要性"来列。</p>
+      <p>最核心的是<strong>Angular 20.3</strong>，主应用框架。20.3 是 2025 年的稳定版，我们用得最多的特性是<em>standalone 组件</em>和<em>Signals</em>——后者是 Angular 16 之后主推的响应式状态管理，潜水规划的整个状态机都靠它。</p>
+      <p>第二关键的是<strong>scuba-physics 库</strong>。这是用 ng-packagr 打包的独立 npm 包，里面是<em>所有减压算法</em>，跟 UI 完全解耦。设计哲学是：UI 只是皮肤，物理计算是骨架。这意味着同一套算法可以给未来的移动端、CLI 工具、桌面 App 复用。</p>
+      <p>第三是<strong>PWA / Service Worker</strong>。潜水员出海没信号，<em>必须能离线用</em>。我们用 Angular Service Worker 做预缓存 + 离线策略。</p>
+      <p>RxJS 做响应式数据流，Plotly.js 做图表，Maskito 做输入框校验。其他还有 MDB UI Kit、Lodash、canvas-confetti（出水时撒花用的彩蛋）等。</p>
+      <p>测试栈是 Karma + Jasmine + Playwright。开发环境 Node 24.15.0。</p>
+    </aside>
+  </section>
+
+  <!-- 1.5 架构 -->
+  <section class="slide" data-title="Architecture">
+    <p class="kicker">// part 01 · 架构</p>
+    <h2 class="h2">双项目结构——<span class="accent">库与 UI 分离</span></h2>
+    <div class="code-block mt-m">
+<span class="comment"># Monorepo 结构</span>
+projects/
+├── <span class="kw">scuba-physics</span>/           <span class="comment"># 共享库（ng-packagr 打包）</span>
+│   └── src/lib/
+│       ├── <span class="kw">algorithm</span>/         <span class="comment"># Bühlmann ZHL-16C、梯度因子</span>
+│       ├── <span class="kw">services</span>/         <span class="comment"># 规划服务、计算服务</span>
+│       ├── <span class="kw">gases</span>/            <span class="comment"># GasMixtures、气体混合</span>
+│       ├── <span class="kw">depths</span>/           <span class="comment"># 深度档位、上升/下潜速度</span>
+│       └── <span class="kw">physics</span>/         <span class="comment"># 压力转换、密度公式</span>
+└── <span class="kw">planner</span>/              <span class="comment"># 主应用（Angular PWA）</span>
+    └── src/app/
+        ├── <span class="kw">calculators</span>/     <span class="comment"># SAC/Nitrox/NDL 等计算器</span>
+        ├── <span class="kw">controls</span>/        <span class="kw">plan</span>/<span class="kw">shared</span>/<span class="kw">diff</span>/
+        └── <span class="kw">service-worker</span>   <span class="comment"># 离线缓存</span>
+
+<span class="comment"># 构建顺序（很重要！）</span>
+<span class="cmd">npm</span> run build-lib          <span class="comment"># 1. 先构建库</span>
+<span class="cmd">npm</span> start                 <span class="comment"># 2. 再启应用</span>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">"库先构建" 是这个项目的硬规矩</span>
+      <span class="slide-number" data-current="5" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>这个项目最大的架构决策是<strong>双项目结构</strong>——把"物理计算"和"UI"完全拆开。</p>
+      <p>scuba-physics 库用 ng-packagr 打包，里面分四块：</p>
+      <p>· <em>algorithm</em>：Bühlmann ZHL-16C 的实现、GF 计算逻辑<br>· <em>services</em>：规划服务（plan 怎么生成）、计算服务（calculator）<br>· <em>gases</em>：气体混合、空气/Nitrox/Trimix 的属性计算<br>· <em>physics</em>：压力转换（淡水/海水/海拔）、气体密度公式</p>
+      <p>planner 应用是上层 UI，依赖 scuba-physics，但 scuba-physics 不知道 UI 的存在。</p>
+      <p>这种拆分的<strong>最大好处</strong>是：将来要做移动 App、CLI 工具、桌面 App，<em>算法层一行不用动</em>，只换 UI。第二个好处是测试隔离——库的测试和应用测试分开跑，不会出现循环依赖。</p>
+      <p>坑点是<em>构建顺序</em>：你必须先 <code>npm run build-lib</code> 编译库，<em>再</em> <code>npm start</code> 启应用。我每次切分支都会忘了这一步……</p>
+    </aside>
+  </section>
+
+  <!-- 1.6 特性 + 计算器 -->
+  <section class="slide" data-title="Features">
+    <p class="kicker">// part 01 · 特性</p>
+    <h2 class="h2">能<span class="accent">干什么</span>？</h2>
+    <div class="grid g2 mt-l">
+      <div>
+        <div class="feature-row"><span class="num blue">①</span><div><b>URL 分享潜水计划</b><p class="dim">把整个 plan 编码到 URL 里，发给潜伴/教练/学生，对方点开就是一模一样的配置。</p></div></div>
+        <div class="feature-row"><span class="num green">②</span><div><b>潜水对比</b><p class="dim">同一潜点不同参数的剖面叠加显示，直观看 GF 改了之后停留怎么变。</p></div></div>
+        <div class="feature-row"><span class="num orange">③</span><div><b>警告 + 解释</b><p class="dim">超过 80% CNS/OTU、违反上升速度、最大深度超标——每条警告都配说明文字。</p></div></div>
+      </div>
+      <div>
+        <div class="feature-row"><span class="num purple">④</span><div><b>多种气体</b><p class="dim">开放电路，Nitrox、Trimix、Helitrox、纯氧，<em>多气瓶组合</em>。</p></div></div>
+        <div class="feature-row"><span class="num red">⑤</span><div><b>环境参数</b><p class="dim">水密度（淡/咸）、海拔（高原湖）、上升速度全部可调。</p></div></div>
+        <div class="feature-row"><span class="num blue">⑥</span><div><b>7+ 计算器</b><p class="dim">RMV/SAC、Nitrox、Trimix 属性、NDL 表、Altitude、Weight、Cylinder Balancing……</p></div></div>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">所有计算实时算，参数改了图就变</span>
+      <span class="slide-number" data-current="6" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>这里列了 6 个核心特性，每个单独展开都能讲 5 分钟。我快速过一下。</p>
+      <p><strong>URL 分享</strong>——这是一个被低估的功能。潜水计划的<em>所有参数</em>都被编码到 URL 里，你发链接给潜伴，对方点开看到的 plan 跟你一模一样。这在教学场景特别有用。</p>
+      <p><strong>潜水对比</strong>——可以同时打开两个 plan，剖面叠加显示，<em>直观比较</em>不同 GF 设置、不同气体的影响。</p>
+      <p><strong>警告系统</strong>——超过 80% CNS 阈值、违反上升速度、最大深度超标，这些都会有警告，而且每条警告都配<em>为什么</em>的解释，不是冷冰冰的红字。</p>
+      <p><strong>多种气体</strong>——开放电路，Nitrox、Trimix、Helitrox、纯氧都支持，<em>多气瓶</em>的复杂场景能模拟。</p>
+      <p><strong>环境参数</strong>——水密度、海拔、上升速度，潜水环境<em>千变万化</em>，这些参数能调才能贴近真实。</p>
+      <p><strong>7+ 计算器</strong>——RMV、Nitrox 配比、NDL 表、气瓶平衡、重量计算、高度影响等等。<em>不只是减压</em>，而是围绕减压的整个工作流。</p>
+      <p>所有计算是实时的，参数一改图就跟着变——这是 Signals 响应式带来的好处。</p>
+    </aside>
+  </section>
+
+  <!-- ============ MODULE 2: 产品介绍（潜水员视角） ============ -->
+
+  <!-- 2.1 MODULE 2 分隔页 -->
+  <section class="slide module-divider" data-title="Module 2">
+    <div class="num">// module 02</div>
+    <h2>从潜水员的视角<br>看 <span class="accent">Dugong</span></h2>
+    <p>抛开代码和算法，我们先用 5 页时间聊聊——这个应用到底能帮<em>潜水员</em>做什么？</p>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="7" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>好，技术向的内容讲完了。接下来我们<em>切换视角</em>。</p>
+      <p>下面 5 页不是给开发者看的，而是给<strong>潜水员</strong>看的——不管你是 OW 刚拿到证的新手，还是老潜水长，都能从这个模块里看到这个应用能帮你什么。</p>
+      <p>我会从<em>痛点</em>开始，讲我们怎么解决，再讲<em>核心使用流程</em>，最后讲<em>安全机制</em>和<em>离线分享</em>。</p>
+      <p>如果你不是潜水员，这部分可以快速过——主要是让你了解<em>应用层</em>长什么样。</p>
+      <p>如果你正好是潜水员，那这部分你可以多停留几秒，看有没有你没意识到的功能。</p>
+    </aside>
+  </section>
+
+  <!-- 2.2 痛点 -->
+  <section class="slide" data-title="Pain">
+    <p class="kicker">// part 02 · 痛点</p>
+    <h2 class="h2">潜水员的<span class="accent">3 个常见痛点</span></h2>
+    <div class="grid g3 mt-l">
+      <div class="card card-accent">
+        <h4>😵 规划太复杂</h4>
+        <p class="dim">深度 → 气体 → 减压 → 上升速度 → 重复潜水……变量太多，<strong>心算根本算不过来</strong>。手写减压表？出错了怎么办？</p>
+      </div>
+      <div class="card card-accent">
+        <h4>🤷 看不懂电脑在算啥</h4>
+        <p class="dim">潜水电脑给你一个数字：<span class="mono">STOP 9m 3min</span>，<em>为什么是 9 米？</em>为什么是 3 分钟？它怎么算的？</p>
+      </div>
+      <div class="card card-accent">
+        <h4>📵 海里没信号</h4>
+        <p class="dim">出海潜水、湖里潜水、高原湖潜水——大多数潜水点<strong>没手机信号</strong>。普通 App 装了就用不了。</p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="8" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>我先抛 3 个潜水员常见的痛点，看看你中了几条。</p>
+      <p><strong>第一个，规划太复杂</strong>。一个真实的减压潜水计划：深度 30 米、底部时间 25 分钟、双气瓶（21/35 和氧气）、想从 9 米开始减压……<em>变量至少 8 个</em>。手算不现实，写错一个数字可能就要命。</p>
+      <p><strong>第二个，看不懂电脑在算啥</strong>。你的潜水电脑显示 "STOP 9m 3min"，但你问"为什么是 9 米不是 6 米"，大部分电脑<em>不会告诉你</em>。你只能信它。这其实有点可怕——你把命交给一个黑盒。</p>
+      <p><strong>第三个，海里没信号</strong>。这个最直接——你专门下海去潜水，结果到地方发现 App 加载不出来。<em>这等于没装</em>。</p>
+      <p>我们做 Dugong 的核心动机就是解决这 3 个问题。下面看怎么解决。</p>
+    </aside>
+  </section>
+
+  <!-- 2.3 核心流程 -->
+  <section class="slide" data-title="Flow">
+    <p class="kicker">// part 02 · 核心流程</p>
+    <h2 class="h2">4 步出潜水计划</h2>
+    <div class="grid g4 mt-l">
+      <div class="card card-accent">
+        <h4>① 深度</h4>
+        <p class="dim">输入目标深度（米），选择单层还是多层剖面。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>② 气体</h4>
+        <p class="dim">添加气瓶：空气、Nitrox、Trimix，<em>每瓶标 O₂/He % 和容量</em>。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>③ 计划</h4>
+        <p class="dim">设底部时间、GF 保守度、海拔/水密度。<strong>实时出剖面图</strong>。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>④ 验证</h4>
+        <p class="dim">看气体消耗、CNS%、停留时间，<em>不满意再回去调</em>。</p>
+      </div>
+    </div>
+    <div class="code-block mt-l">
+<span class="comment"># 一次完整使用的输入/输出</span>
+输入： <span class="kw">深度</span>=30m  <span class="kw">气体</span>=[Air, EAN50]  <span class="kw">GF</span>=50/85
+输出： <span class="num">停留</span>=9m×2min+6m×4min+3m×5min  <span class="num">CNS</span>=42%  <span class="num">TTS</span>=18min
+    </div>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="9" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>4 步出计划，整个流程基本是线性的。</p>
+      <p><strong>第一步设深度</strong>。你这次要去多深？是单层停留（30 米一次到底），还是多层（25 米看珊瑚，再去 18 米看沉船）？</p>
+      <p><strong>第二步加气体</strong>。你带几个气瓶？每个里面什么比例？比如你有一瓶空气 + 一瓶 EAN50 用来减压。</p>
+      <p><strong>第三步是核心</strong>。你设底部时间（要在 30 米待多久），选 GF 保守度（这个待会儿模块 3 详细讲），还有环境参数。<em>关键是——你每次改一个数字，右边的剖面图和气体消耗图会实时更新</em>。</p>
+      <p><strong>第四步验证</strong>。看看气体够不够、CNS 是不是超了、停留时间多长。不满意？回第三步继续调。</p>
+      <p>一个典型例子：30 米 + Air/EAN50 + GF 50/85，输出是 9 米停 2 分钟、6 米停 4 分钟、3 米停 5 分钟，CNS 42%，TTS 18 分钟。这些都是<em>实时的</em>。</p>
+    </aside>
+  </section>
+
+  <!-- 2.4 安全机制 -->
+  <section class="slide" data-title="Safety">
+    <p class="kicker">// part 02 · 安全机制</p>
+    <h2 class="h2">每个<span class="accent">危险</span>都给你<span class="accent">解释</span></h2>
+    <div class="grid g2 mt-l">
+      <div class="card card-accent">
+        <h4>⚠️ 警告系统</h4>
+        <p class="dim">所有警告都配<strong>人话解释</strong>，不是冷冰冰的红字。</p>
+        <ul>
+          <li>CNS/OTU 超过 80% 阈值</li>
+          <li>违反上升速度</li>
+          <li>最大深度超过安全范围</li>
+          <li>气体切换时间不够</li>
+          <li>…还有十几种</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>🔄 潜水对比</h4>
+        <p class="dim"><strong>同一个潜点</strong>，换不同 GF、换不同气体，剖面<em>并排显示</em>。</p>
+        <ul>
+          <li>直观看到"GF 30/70 比 50/85 多停 8 分钟"</li>
+          <li>直观看到"换 EAN50 之后减压时间短了多少"</li>
+          <li>教练讲解的<strong>绝佳工具</strong></li>
+        </ul>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="10" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>安全这块我要重点讲一下——这是 Dugong 区别于其他规划工具的核心。</p>
+      <p>很多规划工具出错了只是给你一个红三角，<em>不告诉你为什么</em>。我们的设计原则是：<strong>每条警告都必须配人话解释</strong>。</p>
+      <p>比如"CNS 超过 80%"，你点进警告详情，会看到一段话告诉你"CNS 是中枢神经系统氧中毒的累积指标，超过 80% 就建议立即停止吸高氧分压气体"——这才是<em>教育潜水员</em>该有的样子。</p>
+      <p>潜水对比功能是另一个被低估的安全工具。同样 30 米 25 分钟的潜，你可以同时打开 GF 50/85 和 30/70 两个方案，<em>剖面并排</em>，看到保守度差异有多大。这是<em>教练讲解</em>的绝佳工具——比画图说"保守就是多停一会儿"具体多了。</p>
+    </aside>
+  </section>
+
+  <!-- 2.5 离线 + 分享 -->
+  <section class="slide" data-title="Offline + Share">
+    <p class="kicker">// part 02 · 离线 + 分享</p>
+    <h2 class="h2">没信号也能用 · 一键分享</h2>
+    <div class="grid g2 mt-l">
+      <div class="card card-accent">
+        <h4>📶 离线 PWA</h4>
+        <p class="dim">第一次访问 dugong.online 之后，整个应用<strong>缓存到本地</strong>。</p>
+        <ul>
+          <li>手机/平板装到桌面，像原生 App 一样</li>
+          <li>没信号照样用，包括所有计算器</li>
+          <li>潜水前的<em>船上规划</em>，网络差也能搞定</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>🔗 URL 分享</h4>
+        <p class="dim">整个 plan 编码到 URL，<strong>发给潜伴 = 把配置发过去</strong>。</p>
+        <ul>
+          <li>教练给学生发"作业"：URL 就是答案</li>
+          <li>潜伴之间核对计划：不用截图、不用描述</li>
+          <li>潜水社群分享：贴链接就够</li>
+        </ul>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">// dugong.online</span>
+      <span class="slide-number" data-current="11" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>最后讲两个"用起来才知道爽"的功能。</p>
+      <p><strong>离线 PWA</strong>——你第一次访问 dugong.online，整个应用的<em>所有静态资源会被 Service Worker 缓存到本地</em>。之后你打开应用，<em>根本不需要网络</em>。手机/平板还能装到桌面，<strong>像原生 App 一样有图标</strong>。</p>
+      <p>这在潜水场景特别重要——你坐船到潜点，手机信号全无，但你要在<em>下水前</em>确认减压计划。这时候打开 Dugong，<em>完全没问题</em>。</p>
+      <p><strong>URL 分享</strong>——整个 plan 编码到 URL 后面。发给别人打开就是一模一样的配置。这个功能我做的时候觉得就是顺手，<em>结果收到最多好评</em>。教练布置作业——发个 URL 就行；潜伴核对计划——不用截图不用描述；潜水社群分享攻略——<em>贴链接就够</em>。</p>
+      <p>好，模块 2 结束。下面进入今天的核心——GF 梯度因子。</p>
+    </aside>
+  </section>
+
+  <!-- ============ MODULE 3: GF 深度分享 ============ -->
+
+  <!-- 3.1 MODULE 3 分隔页 -->
+  <section class="slide module-divider" data-title="Module 3">
+    <div class="num">// module 03 · 深度分享</div>
+    <h2>Gradient Factors<br><span class="accent">梯度因子</span></h2>
+    <p>从 130 年前的 Paul Bert 讲到今天 Bühlmann ZHL-16C 的现代实现——这个项目最核心的算法理论基础。</p>
+    <div class="deck-footer">
+      <span class="mono">建议认真听，这是整个项目的灵魂</span>
+      <span class="slide-number" data-current="12" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>好，<em>重点来了</em>。</p>
+      <p>下面 10 页是今天的<strong>核心</strong>——Gradient Factors，梯度因子。这个概念是整个项目<em>算法层的灵魂</em>。你不理解 GF，就不理解为什么这个项目能做减压规划。</p>
+      <p>我会从<em>历史</em>讲起，130 年前法国生理学家 Paul Bert 怎么发现减压病。然后到 1908 年 Haldane 的工作，再到 Bühlmann ZHL-16C 的现代模型，最后到 GF 是怎么调和 M 值的。</p>
+      <p>这部分的<em>逐字稿是写最认真的</em>，每一页大概 250 字，按 2-3 分钟一页的节奏讲。如果你只能记住 3 件事，记住：<strong>GF 不是减压算法本身，它是减压算法上的安全余量</strong>。</p>
+      <p>建议大家把咖啡端上来，我们开始。</p>
+    </aside>
+  </section>
+
+  <!-- 3.2 从汽水瓶说起 -->
+  <section class="slide" data-title="Soda Bottle">
+    <p class="kicker">// part 03 · 起点</p>
+    <h2 class="h2">从<span class="accent">摇晃的汽水瓶</span>说起</h2>
+    <div class="grid g2 mt-l">
+      <div>
+        <p class="lede">第一次潜水课学的那个类比，<strong>其实至今仍然有效</strong>。</p>
+        <div class="rule-row" style="margin-top:24px">
+          <span class="num">01</span>
+          <div>
+            <b>下潜 = 摇瓶子</b>
+            <p class="dim">压缩空气里的氮气作为惰性气体，<em>溶解进身体组织</em>。压力越大，溶解得越多。</p>
+          </div>
+        </div>
+        <div class="rule-row">
+          <span class="num">02</span>
+          <div>
+            <b>上升 = 开瓶盖</b>
+            <p class="dim">环境压力降低，溶解的氮气从组织 → 血液 → 肺 → 呼气。<em>如果太快，气泡直接形成在组织里</em>——这就是减压病（DCS）。</p>
+          </div>
+        </div>
+      </div>
+      <div class="card card-accent">
+        <h4>💡 关键问题</h4>
+        <p class="dim">Bühlmann 用 16 个<strong>组织隔室</strong>来模拟"汽水瓶"：</p>
+        <ul>
+          <li>每个隔室有不同的"半时"（溶解速度）</li>
+          <li>从 4 分钟的血液到 635 分钟的骨头</li>
+          <li>每个隔室都像<em>不同大小的汽水瓶</em></li>
+        </ul>
+        <p class="dim" style="margin-top:16px">问题就变成：<strong>每个隔室能承受多快的"开瓶盖"速度？</strong></p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="13" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>讲 GF 之前，我们先回到一个你第一次潜水课就听过的类比——<em>摇晃的汽水瓶</em>。</p>
+      <p>这个类比之所以经典，是因为它<strong>直击本质</strong>。潜水员下潜时，压缩空气里的氮气作为惰性气体，会<em>溶解进身体组织</em>。你下得越深、待得越久，组织里溶解的氮就越多。这就像摇汽水瓶——你摇得越久，气体溶进液体里越多。</p>
+      <p>上升的时候，<em>环境压力降低</em>，溶解的氮气开始从组织转移到血液，再从血液转到肺部，最后呼出来。如果你<strong>上升太快</strong>，气体来不及排出来，会直接在组织里形成气泡——这就是减压病。</p>
+      <p>那问题来了：<em>多快算太快？</em> 这就是减压理论要回答的核心问题。</p>
+      <p>Bühlmann 的贡献是把这个问题<em>数学化</em>：他用 16 个<strong>组织隔室</strong>来模拟人体——每个隔室代表溶解速度不同的一类组织（半时从 4 分钟到 635 分钟），每个隔室都像一个独立的汽水瓶。<strong>减压规划就是协调这 16 个汽水瓶的安全"开瓶"速度</strong>。</p>
+      <p>记住这个比喻，我们往下走。</p>
+    </aside>
+  </section>
+
+  <!-- 3.3 历史 -->
+  <section class="slide" data-title="History">
+    <p class="kicker">// part 03 · 历史</p>
+    <h2 class="h2">减压理论的<span class="accent">3 个奠基人</span></h2>
+    <div class="grid g3 mt-l">
+      <div class="card card-accent">
+        <h4>🇫🇷 Paul Bert</h4>
+        <p class="dim"><strong>1833 – 1886</strong> · 法国生理学家</p>
+        <ul>
+          <li>发现减压病（DCS）</li>
+          <li>发现氧气毒性（CNS）</li>
+          <li>1878《大气压力》</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>🇬🇧 J. S. Haldane</h4>
+        <p class="dim"><strong>1860 – 1936</strong> · 苏格兰生理学家</p>
+        <ul>
+          <li><em>现代减压理论之父</em></li>
+          <li>1908 年第一张减压表</li>
+          <li>提出 2:1 压力变化系数</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>🇨🇭 A. A. Bühlmann</h4>
+        <p class="dim"><strong>1923 – 1994</strong> · 苏黎世大学</p>
+        <ul>
+          <li>扩展到<strong>16 个组织隔室</strong></li>
+          <li>1990 年发布 ZH-L16 表</li>
+          <li>今天休闲潜水的<em>行业标准</em></li>
+        </ul>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">从 Bert → Haldane → Bühlmann，130 年理论积累</span>
+      <span class="slide-number" data-current="14" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>讲到 GF 之前，我们先<em>致敬</em> 3 个人。</p>
+      <p><strong>Paul Bert</strong>，法国人，1880 年代。他<em>第一个</em>系统地研究减压现象——他发现快速从高压环境出来会生病，<strong>这就是减压病</strong>。他还研究了氧气对人的化学作用（不是机械作用），这是 CNS 氧中毒的发现。他 1878 年写的《大气压力》至今还有人引用。</p>
+      <p><strong>John Scott Haldane</strong>，苏格兰人，1905 年被英国皇家海军请去研究"为什么海军潜水员老出事"。他在 1908 年发表了第一张<em>真正科学的减压表</em>，从此有了"减压"这个概念。他有个重要发现：潜水员从 10 米深度任意长时间上来都不会得减压病——也就是<strong>人体能承受 2:1 的压力变化</strong>。</p>
+      <p><strong>Albert Bühlmann</strong>，苏黎世人，1960-1990 年代。他把 Haldane 的模型<em>现代化</em>，扩展到 16 个组织隔室，1990 年发布的 <strong>ZH-L16</strong> 表，至今还是<em>几乎所有休闲潜水电脑</em>和规划软件的基础——包括我们这个项目。</p>
+      <p>130 年的理论积累，<em>我们站在 Bühlmann 肩膀上</em>。</p>
+    </aside>
+  </section>
+
+  <!-- 3.4 Bühlmann ZHL-16C -->
+  <section class="slide" data-title="Bühlmann Model">
+    <p class="kicker">// part 03 · 现代模型</p>
+    <h2 class="h2">ZHL-16C 的 <span class="accent">"16"</span> 是什么？</h2>
+    <div class="grid g2 mt-l">
+      <div class="card card-accent">
+        <h4>🧪 16 个组织隔室</h4>
+        <p class="dim">每个隔室代表一类溶解速度的"假想组织"：</p>
+        <ul>
+          <li><strong>快隔室</strong>：血液、神经 → 半时 4-8 分钟</li>
+          <li><strong>中隔室</strong>：肌肉 → 半时 27-55 分钟</li>
+          <li><strong>慢隔室</strong>：脂肪、骨骼 → 半时 146-635 分钟</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>📐 每隔室 2 个系数</h4>
+        <p class="dim">Bühlmann 给每个隔室两个常数：</p>
+        <ul>
+          <li><span class="mono">a</span> — M 值的截距（基本安全余量）</li>
+          <li><span class="mono">b</span> — M 值的斜率（深度相关余量）</li>
+        </ul>
+        <p class="dim" style="margin-top:12px">16 × 2 = <strong>32 个常数</strong>，构成 M 值计算公式。</p>
+      </div>
+    </div>
+    <div class="code-block mt-l">
+<span class="comment"># 减压的本质：让 16 个隔室都不越过各自的 M 值线</span>
+<span class="kw">for</span> compartment <span class="kw">in</span> 16_compartments:
+    <span class="kw">if</span> pressure(compartment) > M_value(compartment, depth):
+        <span class="cmd">STOP</span>   <span class="comment"># 不能再上升，需要先停留排气</span>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">"C" in ZHL-16C = Conservative variant（保守变体）</span>
+      <span class="slide-number" data-current="15" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>ZHL-16C 这个名字的<em>每个字母</em>都有含义：</p>
+      <p><strong>ZH</strong> = Zürich，<strong>L</strong> = Linear，<strong>16</strong> = 16 个组织隔室，<strong>C</strong> = Conservative variant（保守变体）。</p>
+      <p>那"16"到底是什么意思？Bühlmann 认为人体不是一个整体，而是<em>16 个不同溶解速度的"假想组织"</em>的集合。快隔室像血液、神经——4-8 分钟就饱和；中隔室像肌肉——半小时到 1 小时；慢隔室像脂肪、骨骼——<em>要 5-10 个小时</em>才能完全饱和。</p>
+      <p>每个隔室都像独立的汽水瓶，<em>16 个瓶子同时在溶解/排出氮气</em>。你下潜时，<em>快隔室先饱和</em>；你上升时，<em>快隔室也先排气</em>，但最危险的是<em>中间某个隔室</em>——这就是为什么减压要分段停留。</p>
+      <p>每个隔室 Bühlmann 给了<strong>2 个常数</strong>：a（截距）和 b（斜率）。加起来 32 个常数，构成 M 值公式。这是<em>整张减压表的数学骨架</em>。</p>
+    </aside>
+  </section>
+
+  <!-- 3.5 M 值 -->
+  <section class="slide" data-title="M-Value">
+    <p class="kicker">// part 03 · M 值</p>
+    <h2 class="h2">M 值 = <span class="accent">"隔室能耐受的最大过饱和"</span></h2>
+    <div class="grid g2 mt-l">
+      <div class="card card-accent">
+        <h4>🧮 M 值定义</h4>
+        <p class="dim">每个隔室在不同深度有一个<strong>最大允许惰性气体压力</strong>：</p>
+        <ul>
+          <li>Haldane 1908：M = 2.0（粗略）</li>
+          <li>Workman 1965：M = 1.58（修正）</li>
+          <li>Bühlmann 1990:<em>16 套 M 值</em>（按隔室细分）</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>📊 两个 M 值</h4>
+        <p class="dim">每个隔室其实有<strong>两套</strong> M 值：</p>
+        <ul>
+          <li><span class="mono">M₀</span> — "M naught"，<em>水面</em>的 M 值</li>
+          <li><span class="mono">ΔM</span> — "delta-M"，<em>斜率</em>（M 随深度怎么变）</li>
+        </ul>
+        <p class="dim" style="margin-top:12px">最终公式：<span class="mono">M(depth) = M₀ + ΔM × depth</span></p>
+      </div>
+    </div>
+    <div class="rule-row mt-m">
+      <span class="num red">!</span>
+      <div>
+        <b>关键事实</b>
+        <p class="dim">M 值<strong>不是"安全"和"得病"的硬分界</strong>。即使组织压力低于 M 值，组织里也可能有"沉默气泡"（silent bubbles）。M 值只是<em>经验上的可接受上限</em>，<strong>不是绝对安全线</strong>。</p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="16" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>现在讲<em>核心中的核心</em>——M 值。</p>
+      <p>M 值全称是"Maximum inert gas pressure"，即"隔室能耐受的最大惰性气体压力"。<em>超过这个值，得减压病的概率显著上升</em>。</p>
+      <p>这个概念从 1908 年就有了。Haldane 当年算出来 M ≈ 2.0（很粗略）。到 1965 年，Workman 把它修正成 1.58——为什么？因为空气里只有 79% 是氮气，剩下 21% 是氧气（在减压理论里通常忽略不计），实际承受压力的"有效分子"只有那么多。这个数字<strong>沿用至今</strong>。</p>
+      <p>到了 Bühlmann 1990 年，他不再用单一 M 值，而是<em>给每个隔室都计算 M 值</em>。而且每个隔室有两套：M₀（"M naught"）是<em>水面</em>的 M 值，ΔM 是斜率（M 随深度怎么变）。最终公式：<code>M(d) = M₀ + ΔM × depth</code>。</p>
+      <p>但我要强调一个<em>很多人误解</em>的点：<strong>M 值不是"安全"和"得病"的硬分界</strong>。即使你的组织压力远低于 M 值，<em>组织里仍然有沉默气泡</em>——这只是你身体能容忍的程度。M 值是经验上的可接受上限，不是绝对安全线。</p>
+    </aside>
+  </section>
+
+  <!-- 3.6 GF 概念 -->
+  <section class="slide" data-title="GF Concept">
+    <p class="kicker">// part 03 · GF 概念</p>
+    <h2 class="h2">Gradient Factors = <span class="accent">Bühlmann 之上的安全余量</span></h2>
+    <div class="grid g3 mt-l">
+      <div class="card card-accent">
+        <h4>🔽 GF 0%</h4>
+        <p class="dim">无过饱和：组织气体压力 <strong>等于</strong> 环境压力。<em>几乎不可能的极端保守</em>。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>🔼 GF 100%</h4>
+        <p class="dim"><strong>纯 Bühlmann</strong>，零安全余量。<em>今天普遍认为不够安全</em>。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>✅ 现实选择</h4>
+        <p class="dim">通常用 <span class="mono">30/85</span>、<span class="mono">50/85</span>、<span class="mono">50/95</span> 这样的<em>两个数字</em>。</p>
+      </div>
+    </div>
+    <div class="code-block mt-l">
+<span class="comment"># GF 决定 M 值线的"打折比例"</span>
+<span class="kw">actual_M</span>(depth) = M(depth) - (M(depth) - ambient) × GF
+
+<span class="comment"># 例如 GF 50%：实际可承受压力是 M 值的"中间"</span>
+<span class="comment"># 例如 GF 30%：实际可承受压力是 M 值的"偏保守端"</span>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">GF 范围：10% – 100%（100% = 纯 Bühlmann）</span>
+      <span class="slide-number" data-current="17" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>好，现在讲<em>真正的主角</em>——Gradient Factors。</p>
+      <p>GF 是啥？它是<strong>贴在 Bühlmann M 值线上的安全余量</strong>。M 值是"理论可耐受上限"，GF 是"我们实际想用多少"。</p>
+      <p>两个极端：</p>
+      <p>· <strong>GF 0%</strong>：组织气体压力 = 环境压力，<em>零过饱和</em>。这意味着你下潜到任何深度，组织都没多溶解一丁点氮气。理论上最保守，但实际上<em>根本没法潜水</em>——下潜 30 米就要停 30 米深度减压几小时。<br>· <strong>GF 100%</strong>：<em>纯 Bühlmann</em>，你直接把组织压力推到 M 值线。今天休闲潜水圈普遍认为<strong>100% 不够安全</strong>。</p>
+      <p>现实选择是中间地带。Shearwater 等潜水电脑推荐 <code>30/85</code>、<code>50/85</code>、<code>50/95</code> 这种<em>两个数字</em>的写法。</p>
+      <p>数学上，GF 是怎么工作的？很简单：<em>把 M 值线往内（往保守端）拉</em>。公式是 <code>actual_M(d) = M(d) - (M(d) - ambient) × GF</code>。GF 越大，新线越接近原 M 值线；GF 越小，新线越往内缩。</p>
+    </aside>
+  </section>
+
+  <!-- 3.7 GF Low / High -->
+  <section class="slide" data-title="GF Low High">
+    <p class="kicker">// part 03 · 两个数字</p>
+    <h2 class="h2">为什么是 <span class="accent">两个</span> GF？</h2>
+    <div class="grid g2 mt-l">
+      <div class="card card-accent">
+        <h4>🟦 GF Low</h4>
+        <p class="dim"><strong>第一个减压停留</strong>的 GF</p>
+        <ul>
+          <li>定义：你开始第一次减压停留的深度</li>
+          <li>越低 → <em>第一个停留越深</em>（深停留派）</li>
+          <li>越高 → 第一个停留越浅（贴近水面）</li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>🟧 GF High</h4>
+        <p class="dim"><strong>出水瞬间</strong>的 GF</p>
+        <ul>
+          <li>定义：你在水面时组织允许的最大过饱和</li>
+          <li>越低 → <em>最后停留时间越长</em>（更保守）</li>
+          <li>越高 → 最后停留时间越短（出水快）</li>
+        </ul>
+      </div>
+    </div>
+    <div class="rule-row mt-m">
+      <span class="num orange">→</span>
+      <div>
+        <b>GF Low → GF High 是一条变化的线</b>
+        <p class="dim">从第一个停留深度到水面，<strong>GF 线性插值</strong>。这不是两个孤立的点，而是<em>一条从深到浅的"安全线"</em>。这解决了"全程一个 GF"那种粗暴的方案。</p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="18" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>为什么需要<em>两个</em> GF，而不是一个？</p>
+      <p>原因很简单：<strong>深停留和浅停留的目标不一样</strong>。</p>
+      <p><strong>GF Low</strong> 控制的是"第一个减压停留的深度"。它影响的是<em>深停留</em>——潜水员应该一开始就在比较深的位置开始减压，还是一直升到 6 米才开始停？</p>
+      <p>低 GF Low（比如 30）意味着<em>第一个停留会在较深的位置</em>，比如 12 米、9 米——这是"深停留派"的做法。</p>
+      <p>高 GF Low（比如 50）意味着第一个停留比较浅——这是"浅停留派"，也是<em>更主流</em>的做法。</p>
+      <p><strong>GF High</strong> 控制的是"出水瞬间的组织允许过饱和"。它影响的是<em>最后停留时间</em>——你在 3 米停 1 分钟还是 5 分钟？</p>
+      <p>低 GF High（比如 70）= <em>长时间浅停留</em>，更保守；高 GF High（比如 95）= 短停留，出水快。</p>
+      <p>关键洞察是：<strong>从第一个停留到水面，GF 是线性插值的</strong>。所以"50/85"不是两个孤立的数字，而是<em>一条从深到浅的安全线</em>。这条线的形态决定了整个减压剖面。</p>
+    </aside>
+  </section>
+
+  <!-- 3.8 三个预设 -->
+  <section class="slide" data-title="GF Presets">
+    <p class="kicker">// part 03 · 实践</p>
+    <h2 class="h2">Shearwater 的 <span class="accent">3 个预设</span></h2>
+    <table class="gf-table mt-l">
+      <thead>
+        <tr>
+          <th>预设</th>
+          <th>GF Low / High</th>
+          <th>适用场景</th>
+          <th>剖面特点</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr>
+          <td><strong>Low（保守）</strong></td>
+          <td><code>50 / 95</code></td>
+          <td>浅潜水 / 良好条件 / 健康</td>
+          <td>停留少、出水快</td>
+        </tr>
+        <tr>
+          <td><strong>Medium（平衡）</strong></td>
+          <td><code>50 / 85</code></td>
+          <td>重复潜水 / 平均条件</td>
+          <td>标准剖面，<em>默认推荐</em></td>
+        </tr>
+        <tr>
+          <td><strong>High（更保守）</strong></td>
+          <td><code>30 / 70</code></td>
+          <td>深潜水 / 减压潜水 / 硬条件</td>
+          <td>深停留 + 长时间浅停留</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="deck-footer">
+      <span class="mono">Dugong 的标准 GF 预设 = Shearwater 三件套</span>
+      <span class="slide-number" data-current="19" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>实战中你不会每天调 GF，潜水电脑厂商早就<em>预设好</em>了。Shearwater 是行业标杆，它预设了三档：</p>
+      <p><strong>Low（保守度低）50/95</strong>——浅潜水，<em>条件好</em>，潜水员健康，停留少、出水快。这个适合单次浅潜，<em>比如 18 米的休闲潜</em>。</p>
+      <p><strong>Medium（中等保守度）50/85</strong>——这是<em>默认</em>。适合重复潜水、平均条件。多数休闲潜水员日常就选这个。我们代码里默认值就是 50/85。</p>
+      <p><strong>High（保守度高）30/70</strong>——深潜水、<em>需要减压的潜水</em>、环境条件差（冷水、强流、夜潜）。这个剖面会有<em>较深的第一个停留 + 较长的浅停留</em>。技术潜水员、洞穴潜水员、冬天冷水潜都用这个。</p>
+      <p>注意：用户经常问"30/70 是不是比 50/85 更保守？"——答案是<em>整体上是的</em>，但<em>具体方式不一样</em>。30/70 的"30"让你第一个停留更深（深停留派），"70"让你最后停留更长（更长时间排气）。</p>
+    </aside>
+  </section>
+
+  <!-- 3.9 实际案例 -->
+  <section class="slide" data-title="Example">
+    <p class="kicker">// part 03 · 案例</p>
+    <h2 class="h2">50m Trimix · <span class="accent">5 个 GF 的对比</span></h2>
+    <div class="card card-accent mt-l" style="max-width:100%">
+      <h4>🧭 案例参数</h4>
+      <p class="dim">
+        <strong>潜水</strong>：50 米 / 20 分钟底部时间<br>
+        <strong>气体</strong>：Trimix 18/45（18% O₂ + 45% He + 37% N₂）作为底层气，氧气从 6 米开始减压<br>
+        <strong>速度</strong>：下潜 15 m/min，上升 10 m/min<br>
+        <strong>算法</strong>：Bühlmann ZH-L16B
+      </p>
+    </div>
+    <div class="code-block mt-m">
+<span class="comment"># 5 个 GF 预设下的减压时间（min）</span>
+<span class="kw">GF</span> 100/100   →  <span class="num">12</span> min   <span class="comment"># 纯 Bühlmann，最激进</span>
+<span class="kw">GF</span>  50/95   →  <span class="num">28</span> min   <span class="comment"># 浅停留派，保守度低</span>
+<span class="kw">GF</span>  50/85   →  <span class="num">42</span> min   <span class="comment"># 平衡，主流选择</span>
+<span class="kw">GF</span>  30/70   →  <span class="num">68</span> min   <span class="comment"># 长时间浅停留 + 深停留</span>
+<span class="kw">GF</span>  30/85   →  <span class="num">55</span> min   <span class="comment"># 中间档</span>
+    </div>
+    <div class="rule-row mt-m">
+      <span class="num red">⚠</span>
+      <div>
+        <b>GF 30/70 比 50/85 多停 26 分钟</b>
+        <p class="dim">这就是<em>为什么</em> GF 选型很重要——同样 50 米 20 分钟的潜，<strong>保守 vs 激进差距是小时级</strong>的气体和停留时间。</p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="slide-number" data-current="20" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>讲个<em>具体数字</em>让大家感受 GF 的影响。</p>
+      <p>50 米 Trimix 潜水，20 分钟底部时间，底层气 Trimix 18/45（18% 氧、45% 氦、37% 氮），氧气从 6 米开始减压。算法 Bühlmann ZH-L16B。</p>
+      <p>同样这个潜，5 个 GF 预设的减压时间分别是：</p>
+      <p>· <strong>GF 100/100</strong>（纯 Bühlmann）：12 分钟 — <em>最激进</em>，但今天普遍认为不够安全<br>· <strong>GF 50/95</strong>：28 分钟 — 浅停留派，<em>保守度低</em><br>· <strong>GF 50/85</strong>：42 分钟 — 平衡档，<em>主流</em><br>· <strong>GF 30/70</strong>：68 分钟 — 长时间浅停留 + 深停留，<em>最保守</em><br>· <strong>GF 30/85</strong>：55 分钟 — 中间档</p>
+      <p>注意看<em>差距</em>：30/70 比 50/85 <strong>多停 26 分钟</strong>。这意味着：</p>
+      <p>1. <em>多带 26 分钟的气体</em>——气瓶容量要重新算<br>2. <em>多停留 26 分钟</em>——水面间隔、NSS 风险都变<br>3. <em>潜伴同步</em>——两个人要选<em>同一个</em> GF</p>
+      <p>这就是为什么 GF 选型<em>不是小事</em>——它是小时级的影响。</p>
+    </aside>
+  </section>
+
+  <!-- 3.10 应用集成 -->
+  <section class="slide" data-title="Integration">
+    <p class="kicker">// part 03 · 代码</p>
+    <h2 class="h2">GF 在代码里是<span class="accent">怎么实现的</span></h2>
+    <div class="code-block mt-m">
+<span class="comment"># scuba-physics/algorithm/Options.ts — 默认值</span>
+<span class="kw">export class</span> <span class="cmd">OptionDefaults</span> {
+  <span class="kw">public static readonly</span> <span class="flag">gfLow</span>  = <span class="num">0.5</span>;   <span class="comment">// 50%</span>
+  <span class="kw">public static readonly</span> <span class="flag">gfHigh</span> = <span class="num">0.85</span>;  <span class="comment">// 85%</span>
+}
+
+<span class="comment"># planner/shared/standard-gradients.service.ts — 预设映射</span>
+<span class="kw">this</span>.gfMap.set(<span class="str">'Low (50/95)'</span>,    <span class="kw">new</span> Gradients(<span class="num">0.50</span>, <span class="num">0.95</span>));
+<span class="kw">this</span>.gfMap.set(<span class="str">'Medium (50/85)'</span>, <span class="kw">new</span> Gradients(<span class="num">0.50</span>, <span class="num">0.85</span>));
+<span class="kw">this</span>.gfMap.set(<span class="str">'High (30/70)'</span>,   <span class="kw">new</span> Gradients(<span class="num">0.30</span>, <span class="num">0.70</span>));
+    </div>
+    <div class="grid g2 mt-l">
+      <div class="card card-accent">
+        <h4>📐 算法层</h4>
+        <p class="dim"><span class="mono">scuba-physics</span> 定义 GF 默认值和计算逻辑，与 UI 解耦。</p>
+      </div>
+      <div class="card card-accent">
+        <h4>🏷️ 应用层</h4>
+        <p class="dim"><span class="mono">standard-gradients.service.ts</span> 把 Shearwater 三件套暴露成可选项。</p>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">注意：库默认值 0.5/0.85 = Medium 预设</span>
+      <span class="slide-number" data-current="21" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>讲到代码层了——这是我们 Dugong 项目里<em>GF 真正落地</em>的地方。</p>
+      <p><strong>算法层（scuba-physics）</strong>——在 <code>Options.ts</code> 里：</p>
+      <p><code>gfLow = 0.5, gfHigh = 0.85</code>。这两个是库的<em>默认值</em>。整个减压算法读到这两个值，按我们刚才讲的数学公式去调整 M 值线。</p>
+      <p><strong>应用层（planner）</strong>——在 <code>standard-gradients.service.ts</code> 里：</p>
+      <p>三个 Shearwater 预设被映射成可读的名字："Low (50/95)"、"Medium (50/85)"、"High (30/70)"。UI 上下拉菜单直接用这些 label，<em>潜水员看得懂</em>。</p>
+      <p>注意一个小细节：<em>库默认值 0.5/0.85 正好等于 Medium 预设</em>。这是有意为之——<strong>新用户进来不调任何参数，得到的就是平衡档</strong>，不会太激进也不会太保守。</p>
+      <p>这种"算法层给默认值、应用层给可选档"的双层设计，<em>让新用户友好 + 高手有控制</em>。</p>
+    </aside>
+  </section>
+
+  <!-- 3.11 选 GF 的决策 -->
+  <section class="slide" data-title="Choose GF">
+    <p class="kicker">// part 03 · 决策</p>
+    <h2 class="h2">选 GF 的<span class="accent">3 个考量维度</span></h2>
+    <div class="grid g3 mt-l">
+      <div class="card card-accent">
+        <h4>🤿 潜水类型</h4>
+        <p class="dim"><strong>深度 + 时长</strong>是主导因素</p>
+        <ul>
+          <li>&lt; 18m 浅潜 → 50/95 或 50/85</li>
+          <li>18-30m 中等 → 50/85（默认）</li>
+          <li>&gt; 30m 减压潜 → 30/85 或 30/70</li>
+          <li>重复潜水 → <em>加 5-10 个百分点</em></li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>💪 个人状态</h4>
+        <p class="dim">年龄 / 体能 / 当天状态</p>
+        <ul>
+          <li>疲劳 / 缺水 / 宿醉 → <strong>加保守</strong></li>
+          <li>冷水中潜水 → 加保守（血管收缩）</li>
+          <li>女性生理期 → 加保守（争议大）</li>
+          <li>平时健康状态好 → <em>可以略激进</em></li>
+        </ul>
+      </div>
+      <div class="card card-accent">
+        <h4>🌡️ 环境因素</h4>
+        <p class="dim">水密度 / 海拔 / 难度</p>
+        <ul>
+          <li>高原湖 → 加保守（气压低）</li>
+          <li>强流 / 复杂地形 → 加保守</li>
+          <li>夜潜 / 沉船 → 加保守</li>
+          <li>训练潜 / 考试潜 → <em>必须</em>保守</li>
+        </ul>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">永远可以更保守，激进通常没有好下场</span>
+      <span class="slide-number" data-current="22" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>最后讲<em>决策</em>——怎么选 GF？</p>
+      <p>三个维度：</p>
+      <p><strong>1. 潜水类型</strong>。深度和时长是主导因素。<em>小于 18 米的浅潜</em>用 50/95 或 50/85 没问题；<em>18-30 米中等深度</em>默认 50/85；<em>超过 30 米的减压潜</em>用 30/85 或 30/70。重复潜水要<em>加 5-10 个百分点</em>，因为前一次潜水的氮还没排完。</p>
+      <p><strong>2. 个人状态</strong>。这是<em>个性化</em>最关键的部分。疲劳、缺水、宿醉——加保守。冷水潜——加保守（血管收缩影响排气）。平时健康状态好——可以略激进。<strong>记住：今天感觉不好就加保守，不需要理由</strong>。</p>
+      <p><strong>3. 环境因素</strong>。高原湖、强流、夜潜、沉船——这些都<em>增加减压风险</em>。训练潜和考试潜<em>必须</em>保守，因为你还要应付其他学生的状况。</p>
+      <p>有一句老话：<em>"永远可以更保守，激进通常没有好下场"</em>。GF 选错最多多停 20 分钟、浪费点气体；选激进万一出事，<em>没有后悔药</em>。</p>
+    </aside>
+  </section>
+
+  <!-- ============ MODULE 4: 总结 ============ -->
+
+  <!-- 4.1 Takeaways + Q&A -->
+  <section class="slide" data-title="Takeaways">
+    <p class="kicker">// part 04 · 总结</p>
+    <h2 class="h2">5 件事<span class="accent">带回家</span></h2>
+    <div class="grid g2 mt-l">
+      <div>
+        <div class="rule-row"><span class="num">01</span><div><b>Dugong 是教学工具，不是替代电脑</b><p class="dim">它的价值在于<em>让你理解</em>减压，不是替你算减压。</p></div></div>
+        <div class="rule-row"><span class="num">02</span><div><b>Bühlmann ZHL-16C 是行业标准</b><p class="dim">130 年理论积累，16 个隔室，<em>所有现代潜水电脑的基础</em>。</p></div></div>
+        <div class="rule-row"><span class="num">03</span><div><b>GF 不是减压算法，是安全余量</b><p class="dim">贴 Bühlmann M 值线<em>往内拉</em>的安全系数。</p></div></div>
+      </div>
+      <div>
+        <div class="rule-row"><span class="num">04</span><div><b>GF Low/High 是<em>一条线</em>不是两个点</b><p class="dim">从第一个停留到水面<em>线性插值</em>。</p></div></div>
+        <div class="rule-row"><span class="num">05</span><div><b>不确定？加保守</b><p class="dim">多停 20 分钟 vs 减压病——<em>选择很明显</em>。</p></div></div>
+        <div class="rule-row"><span class="num" style="color:var(--accent)">→</span><div><b>在线体验</b><p class="dim"><span class="mono">dugong.online</span> · 离线 PWA · URL 分享潜水计划</p></div></div>
+      </div>
+    </div>
+    <div class="deck-footer">
+      <span class="mono">Q&A · 谢谢</span>
+      <span class="slide-number" data-current="23" data-total="23"></span>
+    </div>
+    <aside class="notes">
+      <p>好，到<em>收尾</em>了。</p>
+      <p>5 件事带回家：</p>
+      <p><strong>1. Dugong 是教学工具，不是替代电脑</strong>。它的价值在于<em>让你理解</em>减压，不是替你算减压。</p>
+      <p><strong>2. Bühlmann ZHL-16C 是行业标准</strong>。130 年理论积累，16 个隔室，<em>所有现代潜水电脑的基础</em>。</p>
+      <p><strong>3. GF 不是减压算法，是安全余量</strong>。贴 Bühlmann M 值线<em>往内拉</em>的安全系数。</p>
+      <p><strong>4. GF Low/High 是<em>一条线</em>不是两个点</strong>。从第一个停留到水面<em>线性插值</em>。</p>
+      <p><strong>5. 不确定？加保守</strong>。多停 20 分钟 vs 减压病——<em>选择很明显</em>。</p>
+      <p>如果大家想自己玩一下，<em>dugong.online</em> 打开就是，不用注册。手机装到桌面，离线也能用。URL 分享潜水计划给潜伴。</p>
+      <p>好，今天就讲到这里。<em>有问题现在开始</em>——大家问。</p>
+    </aside>
+  </section>
+
+</div>
+<div style="position:fixed;bottom:12px;left:12px;font-size:11px;color:#484f5866;z-index:100;pointer-events:none">
+  S 演讲者视图 · T 切换主题 · ← → 翻页 · F 全屏 · O 总览 · R 重置计时
+</div>
+<script>
+/* html-ppt :: runtime.js
+ * Keyboard-driven deck runtime. Zero dependencies.
+ *
+ * Features:
+ *   ← → / space / PgUp PgDn / Home End  navigation
+ *   F  fullscreen
+ *   S  presenter mode (opens a NEW WINDOW with current/next slide preview + notes + timer)
+ *       The original window stays as audience view, synced via BroadcastChannel.
+ *       Slide previews use CSS transform:scale() at design resolution for pixel-perfect layout.
+ *   N  quick notes overlay (bottom drawer)
+ *   O  slide overview grid
+ *   T  cycle themes (reads data-themes on <html> or <body>)
+ *   A  cycle demo animation on current slide
+ *   URL hash #/N  deep-link to slide N (1-based)
+ *   Progress bar auto-managed
+ */
+(function () {
+  'use strict';
+
+  const ANIMS = ['fade-up','fade-down','fade-left','fade-right','rise-in','drop-in',
+    'zoom-pop','blur-in','glitch-in','typewriter','neon-glow','shimmer-sweep',
+    'gradient-flow','stagger-list','counter-up','path-draw','parallax-tilt',
+    'card-flip-3d','cube-rotate-3d','page-turn-3d','perspective-zoom',
+    'marquee-scroll','kenburns','confetti-burst','spotlight','morph-shape','ripple-reveal'];
+
+  function ready(fn){ if(document.readyState!='loading')fn(); else document.addEventListener('DOMContentLoaded',fn);}
+
+  /* ========== Parse URL for preview-only mode ==========
+   * When loaded as iframe.src = "index.html?preview=3", runtime enters a
+   * locked single-slide mode: only slide N is visible, no chrome, no keys,
+   * no hash updates. This is how the presenter window shows pixel-perfect
+   * previews — by loading the actual deck file in an iframe and telling it
+   * to display only a specific slide.
+   */
+  function getPreviewIdx() {
+    const m = /[?&]preview=(\d+)/.exec(location.search || '');
+    return m ? parseInt(m[1], 10) - 1 : -1;
+  }
+
+  ready(function () {
+    const deck = document.querySelector('.deck');
+    if (!deck) return;
+    const slides = Array.from(deck.querySelectorAll('.slide'));
+    if (!slides.length) return;
+
+    const previewOnlyIdx = getPreviewIdx();
+    const isPreviewMode = previewOnlyIdx >= 0 && previewOnlyIdx < slides.length;
+
+    /* ===== Preview-only mode: show one slide, hide everything else ===== */
+    if (isPreviewMode) {
+      function showSlide(i) {
+        slides.forEach((s, j) => {
+          const active = (j === i);
+          s.classList.toggle('is-active', active);
+          s.style.display = active ? '' : 'none';
+          if (active) {
+            s.style.opacity = '1';
+            s.style.transform = 'none';
+            s.style.pointerEvents = 'auto';
+          }
+        });
+      }
+      showSlide(previewOnlyIdx);
+      /* Hide chrome that the presenter shouldn't see in preview */
+      const hideSel = '.progress-bar, .notes-overlay, .overview, .notes, aside.notes, .speaker-notes';
+      document.querySelectorAll(hideSel).forEach(el => { el.style.display = 'none'; });
+      document.documentElement.setAttribute('data-preview', '1');
+      document.body.setAttribute('data-preview', '1');
+      /* Auto-detect theme base path for theme switching in preview mode */
+      function getPreviewThemeBase() {
+        const base = document.documentElement.getAttribute('data-theme-base');
+        if (base) return base;
+        const tl = document.getElementById('theme-link');
+        if (tl) {
+          const raw = tl.getAttribute('href') || '';
+          const ls = raw.lastIndexOf('/');
+          if (ls >= 0) return raw.substring(0, ls + 1);
+        }
+        return 'assets/themes/';
+      }
+      const previewThemeBase = getPreviewThemeBase();
+
+      /* Listen for postMessage from parent presenter window:
+       *  - preview-goto: switch visible slide WITHOUT reloading
+       *  - preview-theme: switch theme CSS link to match audience window */
+      window.addEventListener('message', function(e) {
+        if (!e.data) return;
+        if (e.data.type === 'preview-goto') {
+          const n = parseInt(e.data.idx, 10);
+          if (n >= 0 && n < slides.length) showSlide(n);
+        } else if (e.data.type === 'preview-theme' && e.data.name) {
+          let link = document.getElementById('theme-link');
+          if (!link) {
+            link = document.createElement('link');
+            link.rel = 'stylesheet';
+            link.id = 'theme-link';
+            document.head.appendChild(link);
+          }
+          link.href = (window.__THEMES__ && window.__THEMES__[e.data.name]) || (previewThemeBase + e.data.name + '.css');
+          document.documentElement.setAttribute('data-theme', e.data.name);
+        }
+      });
+      /* Signal to parent that preview iframe is ready */
+      try { window.parent && window.parent.postMessage({ type: 'preview-ready' }, '*'); } catch(e) {}
+      return;
+    }
+
+    let idx = 0;
+    const total = slides.length;
+
+    /* ===== BroadcastChannel for presenter sync ===== */
+    const CHANNEL_NAME = 'html-ppt-presenter-' + location.pathname;
+    let bc;
+    try { bc = new BroadcastChannel(CHANNEL_NAME); } catch(e) { bc = null; }
+
+    // Are we running inside the presenter popup? (legacy flag, now unused)
+    const isPresenterWindow = false;
+
+    /* ===== progress bar ===== */
+    let bar = document.querySelector('.progress-bar');
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.className = 'progress-bar';
+      bar.innerHTML = '<span></span>';
+      document.body.appendChild(bar);
+    }
+    const barFill = bar.querySelector('span');
+
+    /* ===== notes overlay (N key) ===== */
+    let notes = document.querySelector('.notes-overlay');
+    if (!notes) {
+      notes = document.createElement('div');
+      notes.className = 'notes-overlay';
+      document.body.appendChild(notes);
+    }
+
+    /* ===== overview grid (O key) ===== */
+    let overview = document.querySelector('.overview');
+    if (!overview) {
+      overview = document.createElement('div');
+      overview.className = 'overview';
+      slides.forEach((s, i) => {
+        const t = document.createElement('div');
+        t.className = 'thumb';
+        // Force 16:9 aspect ratio robustly
+        t.style.padding = '0 0 56.25% 0';
+        t.style.height = '0';
+        t.style.position = 'relative';
+        t.style.overflow = 'hidden';
+
+        const title = s.getAttribute('data-title') ||
+          (s.querySelector('h1,h2,h3')||{}).textContent || ('Slide '+(i+1));
+
+        // Create a container for the mini-slide
+        const mini = document.createElement('div');
+        mini.className = 'mini-slide';
+        mini.style.position = 'absolute';
+        mini.style.top = '0';
+        mini.style.left = '0';
+        mini.style.width = '1920px';
+        mini.style.height = '1080px';
+        mini.style.transformOrigin = 'top left';
+        mini.style.pointerEvents = 'none';
+        mini.style.background = 'var(--bg)';
+
+        // Clone the slide content
+        const clone = s.cloneNode(true);
+        clone.className = 'slide is-active'; // force active styles
+        clone.style.position = 'absolute';
+        clone.style.inset = '0';
+        clone.style.transform = 'none';
+        clone.style.opacity = '1';
+        clone.style.padding = '72px 96px'; // ensure padding is kept
+
+        mini.appendChild(clone);
+        t.appendChild(mini);
+
+        // Add the number and title overlay
+        const overlay = document.createElement('div');
+        overlay.style.position = 'absolute';
+        overlay.style.inset = '0';
+        overlay.style.background = 'linear-gradient(to bottom, rgba(0,0,0,0.2) 0%, transparent 40%, transparent 60%, rgba(0,0,0,0.8) 100%)';
+        overlay.style.color = '#fff';
+        overlay.style.zIndex = '10';
+        overlay.style.pointerEvents = 'none';
+
+        const n = document.createElement('div');
+        n.className = 'n';
+        n.textContent = i + 1;
+        n.style.position = 'absolute';
+        n.style.top = '12px';
+        n.style.left = '16px';
+        n.style.fontWeight = '700';
+        n.style.fontSize = '16px';
+        n.style.color = '#fff';
+        n.style.textShadow = '0 1px 4px rgba(0,0,0,0.8)';
+
+        const text = document.createElement('div');
+        text.className = 't';
+        text.textContent = title.trim().slice(0,80);
+        text.style.position = 'absolute';
+        text.style.bottom = '12px';
+        text.style.left = '16px';
+        text.style.right = '16px';
+        text.style.fontWeight = '600';
+        text.style.fontSize = '14px';
+        text.style.color = '#fff';
+        text.style.textShadow = '0 1px 4px rgba(0,0,0,0.8)';
+
+        overlay.appendChild(n);
+        overlay.appendChild(text);
+        t.appendChild(overlay);
+
+        t.addEventListener('click', () => { go(i); toggleOverview(false); });
+        overview.appendChild(t);
+      });
+      document.body.appendChild(overview);
+    }
+
+    /* ===== navigation ===== */
+    function go(n, fromRemote){
+      n = Math.max(0, Math.min(total-1, n));
+      slides.forEach((s,i) => {
+        s.classList.toggle('is-active', i===n);
+        s.classList.toggle('is-prev', i<n);
+      });
+      idx = n;
+      barFill.style.width = ((n+1)/total*100)+'%';
+      const numEl = document.querySelector('.slide-number');
+      if (numEl) { numEl.setAttribute('data-current', n+1); numEl.setAttribute('data-total', total); }
+
+      // notes (bottom overlay)
+      const note = slides[n].querySelector('.notes, aside.notes, .speaker-notes');
+      notes.innerHTML = note ? note.innerHTML : '';
+
+      // hash
+      const hashTarget = '#/'+(n+1);
+      if (location.hash !== hashTarget && !isPresenterWindow) {
+        history.replaceState(null,'', hashTarget);
+      }
+
+      // re-trigger entry animations
+      slides[n].querySelectorAll('[data-anim]').forEach(el => {
+        const a = el.getAttribute('data-anim');
+        el.classList.remove('anim-'+a);
+        void el.offsetWidth;
+        el.classList.add('anim-'+a);
+      });
+
+      // counter-up
+      slides[n].querySelectorAll('.counter').forEach(el => {
+        const target = parseFloat(el.getAttribute('data-to')||el.textContent);
+        const dur = parseInt(el.getAttribute('data-dur')||'1200',10);
+        const start = performance.now();
+        const from = 0;
+        function tick(now){
+          const t = Math.min(1,(now-start)/dur);
+          const v = from + (target-from)*(1-Math.pow(1-t,3));
+          el.textContent = (target % 1 === 0) ? Math.round(v) : v.toFixed(1);
+          if (t<1) requestAnimationFrame(tick);
+        }
+        requestAnimationFrame(tick);
+      });
+
+      // Broadcast to other window (audience ↔ presenter)
+      if (!fromRemote && bc) {
+        bc.postMessage({ type: 'go', idx: n });
+      }
+    }
+
+    /* ===== listen for remote navigation / theme changes ===== */
+    if (bc) {
+      bc.onmessage = function(e) {
+        if (!e.data) return;
+        if (e.data.type === 'go' && typeof e.data.idx === 'number') {
+          go(e.data.idx, true);
+        } else if (e.data.type === 'theme' && e.data.name) {
+          /* Sync theme across windows */
+          const i = themes.indexOf(e.data.name);
+          if (i >= 0) themeIdx = i;
+          applyTheme(e.data.name);
+        }
+      };
+    }
+
+    function toggleNotes(force){ notes.classList.toggle('open', force!==undefined?force:!notes.classList.contains('open')); }
+    function toggleOverview(force){
+      const isOpen = force!==undefined ? force : !overview.classList.contains('open');
+      overview.classList.toggle('open', isOpen);
+      if (isOpen) {
+        requestAnimationFrame(() => {
+          const thumbs = overview.querySelectorAll('.thumb');
+          if (thumbs.length) {
+            const scale = thumbs[0].clientWidth / 1920;
+            overview.querySelectorAll('.mini-slide').forEach(m => {
+              m.style.transform = 'scale(' + scale + ')';
+            });
+          }
+        });
+      }
+    }
+
+    /* ========== PRESENTER MODE — Magnetic-card popup window ========== */
+    /* Opens a new window with 4 draggable, resizable cards:
+     *   CURRENT  — iframe(?preview=N)   pixel-perfect preview of current slide
+     *   NEXT     — iframe(?preview=N+1) pixel-perfect preview of next slide
+     *   SCRIPT   — large speaker notes (逐字稿)
+     *   TIMER    — elapsed timer + page counter + controls
+     * Cards remember position/size in localStorage.
+     * Two windows sync via BroadcastChannel.
+     */
+    let presenterWin = null;
+
+    function openPresenterWindow() {
+      if (presenterWin && !presenterWin.closed) {
+        presenterWin.focus();
+        return;
+      }
+
+      // Build absolute URL of THIS deck file (without hash/query)
+      const deckUrl = location.protocol + '//' + location.host + location.pathname;
+
+      // Collect slide titles + notes (HTML strings)
+      const slideMeta = slides.map((s, i) => {
+        const note = s.querySelector('.notes, aside.notes, .speaker-notes');
+        return {
+          title: s.getAttribute('data-title') ||
+            (s.querySelector('h1,h2,h3')||{}).textContent || ('Slide '+(i+1)),
+          notes: note ? note.innerHTML : ''
+        };
+      });
+
+      /* Capture current theme so presenter previews match the audience */
+      const currentTheme = root.getAttribute('data-theme') || (themes[themeIdx] || '');
+      const presenterHTML = buildPresenterHTML(deckUrl, slideMeta, total, idx, CHANNEL_NAME, currentTheme);
+
+      presenterWin = window.open('', 'html-ppt-presenter', 'width=1280,height=820,menubar=no,toolbar=no');
+      if (!presenterWin) {
+        alert('请允许弹出窗口以使用演讲者视图');
+        return;
+      }
+      presenterWin.document.open();
+      presenterWin.document.write(presenterHTML);
+      presenterWin.document.close();
+    }
+
+    function buildPresenterHTML(deckUrl, slideMeta, total, startIdx, channelName, currentTheme) {
+      const metaJSON = JSON.stringify(slideMeta);
+      const deckUrlJSON = JSON.stringify(deckUrl);
+      const channelJSON = JSON.stringify(channelName);
+      const themeJSON = JSON.stringify(currentTheme || '');
+      const storageKey = 'html-ppt-presenter:' + location.pathname;
+
+      // Build the document as a single template string for clarity
+      return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<title>Presenter View</title>
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #1a1d24;
+    background-image:
+      radial-gradient(circle at 20% 30%, rgba(88,166,255,.04), transparent 50%),
+      radial-gradient(circle at 80% 70%, rgba(188,140,255,.04), transparent 50%);
+    color: #e6edf3;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Noto Sans SC", sans-serif;
+  }
+  /* Stage: positioned area where cards live */
+  #stage { position: absolute; inset: 0; overflow: hidden; }
+
+  /* Magnetic card */
+  .pcard {
+    position: absolute;
+    background: #0d1117;
+    border: 1px solid rgba(255,255,255,.1);
+    border-radius: 12px;
+    box-shadow: 0 8px 32px rgba(0,0,0,.45), 0 0 0 1px rgba(255,255,255,.02);
+    display: flex; flex-direction: column;
+    overflow: hidden;
+    min-width: 180px; min-height: 100px;
+    transition: box-shadow .2s, border-color .2s;
+  }
+  .pcard.dragging { box-shadow: 0 16px 48px rgba(0,0,0,.6), 0 0 0 2px rgba(88,166,255,.5); border-color: #58a6ff; transition: none; z-index: 9999; }
+  .pcard.resizing { box-shadow: 0 16px 48px rgba(0,0,0,.6), 0 0 0 2px rgba(63,185,80,.5); border-color: #3fb950; transition: none; z-index: 9999; }
+  .pcard:hover { border-color: rgba(88,166,255,.3); }
+
+  /* Card header (drag handle) */
+  .pcard-head {
+    display: flex; align-items: center; gap: 10px;
+    padding: 8px 12px;
+    background: rgba(255,255,255,.04);
+    border-bottom: 1px solid rgba(255,255,255,.06);
+    cursor: move;
+    user-select: none;
+    flex-shrink: 0;
+  }
+  .pcard-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--dot-color, #58a6ff); flex-shrink: 0; }
+  .pcard-title {
+    font-size: 11px; letter-spacing: .15em; text-transform: uppercase;
+    font-weight: 700; color: #8b949e; flex: 1;
+  }
+  .pcard-meta { font-size: 11px; color: #6e7681; }
+
+  /* Card body */
+  .pcard-body { flex: 1; position: relative; overflow: hidden; min-height: 0; }
+
+  /* Preview cards (CURRENT/NEXT) — iframe-based pixel-perfect render */
+  .pcard-preview .pcard-body { background: #000; }
+  .pcard-preview iframe {
+    position: absolute; top: 0; left: 0;
+    width: 1920px; height: 1080px;
+    border: none;
+    transform-origin: top left;
+    pointer-events: none;
+    background: transparent;
+  }
+  .pcard-preview .preview-end {
+    position: absolute; inset: 0;
+    display: flex; align-items: center; justify-content: center;
+    color: #484f58; font-size: 14px; letter-spacing: .12em;
+  }
+
+  /* Notes card */
+  .pcard-notes .pcard-body {
+    padding: 14px 18px;
+    overflow-y: auto;
+    font-size: 18px; line-height: 1.75;
+    color: #d0d7de;
+    font-family: "Noto Sans SC", -apple-system, sans-serif;
+  }
+  .pcard-notes .pcard-body p { margin: 0 0 .7em 0; }
+  .pcard-notes .pcard-body strong { color: #f0883e; }
+  .pcard-notes .pcard-body em { color: #58a6ff; font-style: normal; }
+  .pcard-notes .pcard-body code {
+    font-family: "SF Mono", monospace; font-size: .9em;
+    background: rgba(255,255,255,.08); padding: 1px 6px; border-radius: 4px;
+  }
+  .pcard-notes .empty { color: #484f58; font-style: italic; }
+
+  /* Timer card */
+  .pcard-timer .pcard-body {
+    display: flex; flex-direction: column; gap: 14px;
+    padding: 18px 20px; justify-content: center;
+  }
+  .timer-display {
+    font-family: "SF Mono", "JetBrains Mono", monospace;
+    font-size: 42px; font-weight: 700;
+    color: #3fb950;
+    letter-spacing: .04em;
+    line-height: 1;
+  }
+  .timer-row {
+    display: flex; align-items: center; gap: 12px;
+    font-size: 14px; color: #8b949e;
+  }
+  .timer-row .label { font-size: 10px; letter-spacing: .15em; text-transform: uppercase; color: #6e7681; }
+  .timer-row .val { color: #e6edf3; font-weight: 600; font-family: "SF Mono", monospace; }
+  .timer-controls { display: flex; gap: 8px; flex-wrap: wrap; }
+  .timer-btn {
+    background: rgba(255,255,255,.06);
+    border: 1px solid rgba(255,255,255,.1);
+    color: #e6edf3;
+    padding: 6px 12px;
+    border-radius: 6px;
+    font-size: 12px;
+    cursor: pointer;
+    font-family: inherit;
+  }
+  .timer-btn:hover { background: rgba(88,166,255,.15); border-color: #58a6ff; }
+  .timer-btn:active { transform: translateY(1px); }
+
+  /* Resize handle */
+  .pcard-resize {
+    position: absolute; right: 0; bottom: 0;
+    width: 18px; height: 18px;
+    cursor: nwse-resize;
+    background: linear-gradient(135deg, transparent 50%, rgba(255,255,255,.25) 50%, rgba(255,255,255,.25) 60%, transparent 60%, transparent 70%, rgba(255,255,255,.25) 70%, rgba(255,255,255,.25) 80%, transparent 80%);
+    z-index: 5;
+  }
+  .pcard-resize:hover { background: linear-gradient(135deg, transparent 50%, #58a6ff 50%, #58a6ff 60%, transparent 60%, transparent 70%, #58a6ff 70%, #58a6ff 80%, transparent 80%); }
+
+  /* Bottom hint bar */
+  .hint-bar {
+    position: fixed; bottom: 0; left: 0; right: 0;
+    background: rgba(0,0,0,.6);
+    backdrop-filter: blur(10px);
+    border-top: 1px solid rgba(255,255,255,.08);
+    padding: 6px 16px;
+    font-size: 11px; color: #8b949e;
+    display: flex; gap: 18px; align-items: center;
+    z-index: 1000;
+  }
+  .hint-bar kbd {
+    background: rgba(255,255,255,.08);
+    padding: 1px 6px; border-radius: 3px;
+    font-family: "SF Mono", monospace;
+    font-size: 10px;
+    border: 1px solid rgba(255,255,255,.1);
+    color: #e6edf3;
+  }
+  .hint-bar .reset-layout {
+    margin-left: auto;
+    background: transparent; border: 1px solid rgba(255,255,255,.15);
+    color: #8b949e; padding: 3px 10px; border-radius: 4px;
+    font-size: 11px; cursor: pointer; font-family: inherit;
+  }
+  .hint-bar .reset-layout:hover { background: rgba(248,81,73,.15); border-color: #f85149; color: #f85149; }
+
+  body.is-dragging-card * { user-select: none !important; }
+  body.is-dragging-card iframe { pointer-events: none !important; }
+</style>
+</head>
+<body>
+
+<div id="stage">
+  <div class="pcard pcard-preview" id="card-cur" style="--dot-color:#58a6ff">
+    <div class="pcard-head" data-drag>
+      <span class="pcard-dot"></span>
+      <span class="pcard-title">CURRENT</span>
+      <span class="pcard-meta" id="cur-meta">—</span>
+    </div>
+    <div class="pcard-body"><iframe id="iframe-cur"></iframe></div>
+    <div class="pcard-resize" data-resize></div>
+  </div>
+
+  <div class="pcard pcard-preview" id="card-nxt" style="--dot-color:#bc8cff">
+    <div class="pcard-head" data-drag>
+      <span class="pcard-dot"></span>
+      <span class="pcard-title">NEXT</span>
+      <span class="pcard-meta" id="nxt-meta">—</span>
+    </div>
+    <div class="pcard-body"><iframe id="iframe-nxt"></iframe></div>
+    <div class="pcard-resize" data-resize></div>
+  </div>
+
+  <div class="pcard pcard-notes" id="card-notes" style="--dot-color:#f0883e">
+    <div class="pcard-head" data-drag>
+      <span class="pcard-dot"></span>
+      <span class="pcard-title">SPEAKER SCRIPT · 逐字稿</span>
+    </div>
+    <div class="pcard-body" id="notes-body"></div>
+    <div class="pcard-resize" data-resize></div>
+  </div>
+
+  <div class="pcard pcard-timer" id="card-timer" style="--dot-color:#3fb950">
+    <div class="pcard-head" data-drag>
+      <span class="pcard-dot"></span>
+      <span class="pcard-title">TIMER</span>
+    </div>
+    <div class="pcard-body">
+      <div class="timer-display" id="timer-display">00:00</div>
+      <div class="timer-row">
+        <span class="label">Slide</span>
+        <span class="val" id="timer-count">1 / ${total}</span>
+      </div>
+      <div class="timer-controls">
+        <button class="timer-btn" id="btn-prev">← Prev</button>
+        <button class="timer-btn" id="btn-next">Next →</button>
+        <button class="timer-btn" id="btn-reset">⏱ Reset</button>
+      </div>
+    </div>
+    <div class="pcard-resize" data-resize></div>
+  </div>
+</div>
+
+<div class="hint-bar">
+  <span><kbd>← →</kbd> 翻页</span>
+  <span><kbd>R</kbd> 重置计时</span>
+  <span><kbd>Esc</kbd> 关闭</span>
+  <span style="color:#6e7681">拖动卡片头部移动 · 拖动右下角调整大小</span>
+  <button class="reset-layout" id="reset-layout">重置布局</button>
+</div>
+
+<script>
+(function(){
+  var slideMeta = ${metaJSON};
+  var total = ${total};
+  var idx = ${startIdx};
+  var deckUrl = ${deckUrlJSON};
+  var STORAGE_KEY = ${JSON.stringify(storageKey)};
+  var bc;
+  try { bc = new BroadcastChannel(${channelJSON}); } catch(e) {}
+
+  var iframeCur = document.getElementById('iframe-cur');
+  var iframeNxt = document.getElementById('iframe-nxt');
+  var notesBody = document.getElementById('notes-body');
+  var curMeta = document.getElementById('cur-meta');
+  var nxtMeta = document.getElementById('nxt-meta');
+  var timerDisplay = document.getElementById('timer-display');
+  var timerCount = document.getElementById('timer-count');
+
+  /* ===== Default card layout ===== */
+  function defaultLayout() {
+    var w = window.innerWidth;
+    var h = window.innerHeight - 36; /* leave room for hint bar */
+    return {
+      'card-cur':   { x: 16,        y: 16,            w: Math.round(w*0.55) - 24, h: Math.round(h*0.62) - 16 },
+      'card-nxt':   { x: Math.round(w*0.55) + 8, y: 16, w: w - Math.round(w*0.55) - 24, h: Math.round(h*0.42) - 16 },
+      'card-notes': { x: Math.round(w*0.55) + 8, y: Math.round(h*0.42) + 8, w: w - Math.round(w*0.55) - 24, h: h - Math.round(h*0.42) - 16 },
+      'card-timer': { x: 16,        y: Math.round(h*0.62) + 8, w: Math.round(w*0.55) - 24, h: h - Math.round(h*0.62) - 16 }
+    };
+  }
+
+  /* ===== Apply / save / restore layout ===== */
+  function applyLayout(layout) {
+    Object.keys(layout).forEach(function(id){
+      var el = document.getElementById(id);
+      var l = layout[id];
+      if (el && l) {
+        el.style.left = l.x + 'px';
+        el.style.top = l.y + 'px';
+        el.style.width = l.w + 'px';
+        el.style.height = l.h + 'px';
+      }
+    });
+    rescaleAll();
+  }
+  function readLayout() {
+    try {
+      var saved = localStorage.getItem(STORAGE_KEY);
+      if (saved) return JSON.parse(saved);
+    } catch(e) {}
+    return defaultLayout();
+  }
+  function saveLayout() {
+    var layout = {};
+    ['card-cur','card-nxt','card-notes','card-timer'].forEach(function(id){
+      var el = document.getElementById(id);
+      if (el) {
+        layout[id] = {
+          x: parseInt(el.style.left,10) || 0,
+          y: parseInt(el.style.top,10) || 0,
+          w: parseInt(el.style.width,10) || 300,
+          h: parseInt(el.style.height,10) || 200
+        };
+      }
+    });
+    try { localStorage.setItem(STORAGE_KEY, JSON.stringify(layout)); } catch(e) {}
+  }
+
+  /* ===== iframe rescale to fit card body ===== */
+  function rescaleIframe(iframe) {
+    if (!iframe || iframe.style.display === 'none') return;
+    var body = iframe.parentElement;
+    var cw = body.clientWidth, ch = body.clientHeight;
+    if (!cw || !ch) return;
+    var s = Math.min(cw / 1920, ch / 1080);
+    iframe.style.transform = 'scale(' + s + ')';
+    /* Center the scaled iframe in the body */
+    var sw = 1920 * s, sh = 1080 * s;
+    iframe.style.left = Math.max(0, (cw - sw) / 2) + 'px';
+    iframe.style.top = Math.max(0, (ch - sh) / 2) + 'px';
+  }
+  function rescaleAll() {
+    rescaleIframe(iframeCur);
+    rescaleIframe(iframeNxt);
+  }
+  window.addEventListener('resize', rescaleAll);
+
+  /* ===== Drag (move card by header) ===== */
+  document.querySelectorAll('[data-drag]').forEach(function(handle){
+    handle.addEventListener('mousedown', function(e){
+      if (e.button !== 0) return;
+      var card = handle.closest('.pcard');
+      if (!card) return;
+      e.preventDefault();
+      card.classList.add('dragging');
+      document.body.classList.add('is-dragging-card');
+      var startX = e.clientX, startY = e.clientY;
+      var startL = parseInt(card.style.left,10) || 0;
+      var startT = parseInt(card.style.top,10)  || 0;
+      function onMove(ev){
+        var nx = Math.max(0, Math.min(window.innerWidth - 100, startL + ev.clientX - startX));
+        var ny = Math.max(0, Math.min(window.innerHeight - 50, startT + ev.clientY - startY));
+        card.style.left = nx + 'px';
+        card.style.top = ny + 'px';
+      }
+      function onUp(){
+        card.classList.remove('dragging');
+        document.body.classList.remove('is-dragging-card');
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        saveLayout();
+      }
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  });
+
+  /* ===== Resize (drag bottom-right corner) ===== */
+  document.querySelectorAll('[data-resize]').forEach(function(handle){
+    handle.addEventListener('mousedown', function(e){
+      if (e.button !== 0) return;
+      var card = handle.closest('.pcard');
+      if (!card) return;
+      e.preventDefault(); e.stopPropagation();
+      card.classList.add('resizing');
+      document.body.classList.add('is-dragging-card');
+      var startX = e.clientX, startY = e.clientY;
+      var startW = parseInt(card.style.width,10)  || card.offsetWidth;
+      var startH = parseInt(card.style.height,10) || card.offsetHeight;
+      function onMove(ev){
+        var nw = Math.max(180, startW + ev.clientX - startX);
+        var nh = Math.max(100, startH + ev.clientY - startY);
+        card.style.width = nw + 'px';
+        card.style.height = nh + 'px';
+        if (card.querySelector('iframe')) rescaleIframe(card.querySelector('iframe'));
+      }
+      function onUp(){
+        card.classList.remove('resizing');
+        document.body.classList.remove('is-dragging-card');
+        document.removeEventListener('mousemove', onMove);
+        document.removeEventListener('mouseup', onUp);
+        rescaleAll();
+        saveLayout();
+      }
+      document.addEventListener('mousemove', onMove);
+      document.addEventListener('mouseup', onUp);
+    });
+  });
+
+  /* ===== Preview iframe ready tracking =====
+   * Each iframe loads the deck ONCE with ?preview=1 on init. Subsequent
+   * slide changes are sent via postMessage('preview-goto') so the iframe
+   * just toggles visibility of a different .slide — no reload, no flicker.
+   */
+  var iframeReady = { cur: false, nxt: false };
+  var currentTheme = ${themeJSON};
+  window.addEventListener('message', function(e) {
+    if (!e.data || e.data.type !== 'preview-ready') return;
+    var iframe = null;
+    if (e.source === iframeCur.contentWindow) {
+      iframeReady.cur = true;
+      iframe = iframeCur;
+      postPreviewGoto(iframeCur, idx);
+    } else if (e.source === iframeNxt.contentWindow) {
+      iframeReady.nxt = true;
+      iframe = iframeNxt;
+      postPreviewGoto(iframeNxt, idx + 1 < total ? idx + 1 : idx);
+    }
+    /* Sync current theme to the iframe */
+    if (iframe && currentTheme) {
+      try { iframe.contentWindow.postMessage({ type: 'preview-theme', name: currentTheme }, '*'); } catch(err) {}
+    }
+    if (iframe) rescaleIframe(iframe);
+  });
+
+  function postPreviewGoto(iframe, n) {
+    try {
+      iframe.contentWindow.postMessage({ type: 'preview-goto', idx: n }, '*');
+    } catch(e) {}
+  }
+
+  /* ===== Update content =====
+   * Smooth (no-reload) navigation: send postMessage to iframes instead of
+   * resetting src. Iframes stay loaded, just switch visible .slide.
+   */
+  function update(n) {
+    n = Math.max(0, Math.min(total - 1, n));
+    idx = n;
+
+    /* Current preview — postMessage (smooth) */
+    if (iframeReady.cur) postPreviewGoto(iframeCur, n);
+    curMeta.textContent = (n + 1) + '/' + total;
+
+    /* Next preview */
+    if (n + 1 < total) {
+      iframeNxt.style.display = '';
+      var endEl = document.querySelector('#card-nxt .preview-end');
+      if (endEl) endEl.remove();
+      if (iframeReady.nxt) postPreviewGoto(iframeNxt, n + 1);
+      nxtMeta.textContent = (n + 2) + '/' + total;
+    } else {
+      iframeNxt.style.display = 'none';
+      var body = document.querySelector('#card-nxt .pcard-body');
+      if (body && !body.querySelector('.preview-end')) {
+        var end = document.createElement('div');
+        end.className = 'preview-end';
+        end.textContent = '— END OF DECK —';
+        body.appendChild(end);
+      }
+      nxtMeta.textContent = 'END';
+    }
+
+    /* Notes */
+    var note = slideMeta[n].notes;
+    notesBody.innerHTML = note || '<span class="empty">（这一页还没有逐字稿）</span>';
+
+    /* Timer count */
+    timerCount.textContent = (n + 1) + ' / ' + total;
+  }
+
+  /* ===== Timer ===== */
+  var tStart = Date.now();
+  setInterval(function(){
+    var s = Math.floor((Date.now() - tStart) / 1000);
+    var mm = String(Math.floor(s/60)).padStart(2,'0');
+    var ss = String(s%60).padStart(2,'0');
+    timerDisplay.textContent = mm + ':' + ss;
+  }, 1000);
+  function resetTimer(){ tStart = Date.now(); timerDisplay.textContent = '00:00'; }
+
+  /* ===== BroadcastChannel sync ===== */
+  if (bc) {
+    bc.onmessage = function(e){
+      if (!e.data) return;
+      if (e.data.type === 'go') update(e.data.idx);
+      else if (e.data.type === 'theme' && e.data.name) {
+        currentTheme = e.data.name;
+        /* Forward theme change to preview iframes */
+        [iframeCur, iframeNxt].forEach(function(iframe){
+          try {
+            iframe.contentWindow.postMessage({ type: 'preview-theme', name: e.data.name }, '*');
+          } catch(err) {}
+        });
+      }
+    };
+  }
+  function go(n) {
+    update(n);
+    if (bc) bc.postMessage({ type: 'go', idx: idx });
+  }
+
+  /* ===== Buttons ===== */
+  document.getElementById('btn-prev').addEventListener('click', function(){ go(idx - 1); });
+  document.getElementById('btn-next').addEventListener('click', function(){ go(idx + 1); });
+  document.getElementById('btn-reset').addEventListener('click', resetTimer);
+  document.getElementById('reset-layout').addEventListener('click', function(){
+    if (confirm('恢复默认卡片布局？')) {
+      try { localStorage.removeItem(STORAGE_KEY); } catch(e){}
+      applyLayout(defaultLayout());
+    }
+  });
+
+  /* ===== Keyboard ===== */
+  document.addEventListener('keydown', function(e){
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    switch(e.key) {
+      case 'ArrowRight': case ' ': case 'PageDown': go(idx + 1); e.preventDefault(); break;
+      case 'ArrowLeft':  case 'PageUp':   go(idx - 1); e.preventDefault(); break;
+      case 'Home': go(0); break;
+      case 'End':  go(total - 1); break;
+      case 'r': case 'R': resetTimer(); break;
+      case 'Escape': window.close(); break;
+    }
+  });
+
+  /* ===== Iframe load → rescale (catches initial size) ===== */
+  iframeCur.addEventListener('load', function(){ rescaleIframe(iframeCur); });
+  iframeNxt.addEventListener('load', function(){ rescaleIframe(iframeNxt); });
+
+  /* ===== Init =====
+   * Load each iframe ONCE with the deck file. After they post
+   * 'preview-ready', all subsequent navigation is via postMessage
+   * (smooth, no reload, no flicker).
+   */
+  applyLayout(readLayout());
+  iframeCur.src = deckUrl + '?preview=' + (idx + 1);
+  if (idx + 1 < total) iframeNxt.src = deckUrl + '?preview=' + (idx + 2);
+  /* Initialize notes/timer/count without touching iframes */
+  notesBody.innerHTML = slideMeta[idx].notes || '<span class="empty">（这一页还没有逐字稿）</span>';
+  curMeta.textContent = (idx + 1) + '/' + total;
+  nxtMeta.textContent = (idx + 2) + '/' + total;
+  timerCount.textContent = (idx + 1) + ' / ' + total;
+})();
+</` + `script>
+</body></html>`;
+    }
+
+    function fullscreen(){ const el=document.documentElement;
+      if (!document.fullscreenElement) el.requestFullscreen&&el.requestFullscreen();
+      else document.exitFullscreen&&document.exitFullscreen();
+    }
+
+    // theme cycling
+    const root = document.documentElement;
+    const themesAttr = root.getAttribute('data-themes') || document.body.getAttribute('data-themes');
+    const themes = themesAttr ? themesAttr.split(',').map(s=>s.trim()).filter(Boolean) : [];
+    let themeIdx = 0;
+
+    // Auto-detect theme base path from existing <link id="theme-link">
+    let themeBase = root.getAttribute('data-theme-base');
+    if (!themeBase) {
+      const existingLink = document.getElementById('theme-link');
+      if (existingLink) {
+        // el.getAttribute('href') gives the raw relative path written in HTML
+        const rawHref = existingLink.getAttribute('href') || '';
+        const lastSlash = rawHref.lastIndexOf('/');
+        themeBase = lastSlash >= 0 ? rawHref.substring(0, lastSlash + 1) : 'assets/themes/';
+      } else {
+        themeBase = 'assets/themes/';
+      }
+    }
+
+    function applyTheme(name) {
+      let link = document.getElementById('theme-link');
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'stylesheet';
+        link.id = 'theme-link';
+        document.head.appendChild(link);
+      }
+      link.href = (window.__THEMES__ && window.__THEMES__[name]) || (themeBase + name + '.css');
+      root.setAttribute('data-theme', name);
+      const ind = document.querySelector('.theme-indicator');
+      if (ind) ind.textContent = name;
+    }
+    function cycleTheme(fromRemote){
+      if (!themes.length) return;
+      themeIdx = (themeIdx+1) % themes.length;
+      const name = themes[themeIdx];
+      applyTheme(name);
+      /* Broadcast to other window (audience ↔ presenter) */
+      if (!fromRemote && bc) bc.postMessage({ type: 'theme', name: name });
+    }
+
+    // animation cycling on current slide
+    let animIdx = 0;
+    function cycleAnim(){
+      animIdx = (animIdx+1) % ANIMS.length;
+      const a = ANIMS[animIdx];
+      const target = slides[idx].querySelector('[data-anim-target]') || slides[idx];
+      ANIMS.forEach(x => target.classList.remove('anim-'+x));
+      void target.offsetWidth;
+      target.classList.add('anim-'+a);
+      target.setAttribute('data-anim', a);
+      const ind = document.querySelector('.anim-indicator');
+      if (ind) ind.textContent = a;
+    }
+
+    document.addEventListener('keydown', function (e) {
+      if (e.metaKey||e.ctrlKey||e.altKey) return;
+      switch (e.key) {
+        case 'ArrowRight': case ' ': case 'PageDown': case 'Enter': go(idx+1); e.preventDefault(); break;
+        case 'ArrowLeft': case 'PageUp': case 'Backspace': go(idx-1); e.preventDefault(); break;
+        case 'Home': go(0); break;
+        case 'End': go(total-1); break;
+        case 'f': case 'F': fullscreen(); break;
+        case 's': case 'S': openPresenterWindow(); break;
+        case 'n': case 'N': toggleNotes(); break;
+        case 'o': case 'O': toggleOverview(); break;
+        case 't': case 'T': cycleTheme(); break;
+        case 'a': case 'A': cycleAnim(); break;
+        case 'Escape': toggleOverview(false); toggleNotes(false); break;
+      }
+    });
+
+    // hash deep-link
+    function fromHash(){
+      const m = /^#\/(\d+)/.exec(location.hash||'');
+      if (m) go(Math.max(0, parseInt(m[1],10)-1));
+    }
+    window.addEventListener('hashchange', fromHash);
+    fromHash();
+    go(idx);
+  });
+})();
+
+</script>
+</body>
+</html>

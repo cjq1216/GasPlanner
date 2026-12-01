@@ -1,13 +1,13 @@
 import { AfterViewInit, Component, ViewChild } from '@angular/core';
-import { formatNumber, DecimalPipe } from '@angular/common';
 import { takeUntil } from 'rxjs';
 import {
-    faSlidersH, faShareFromSquare, faExclamationTriangle
+    faSlidersH, faShareFromSquare, faExclamationTriangle, faQrcode
 } from '@fortawesome/free-solid-svg-icons';
 import { MdbTabChange, MdbTabsComponent } from 'mdb-angular-ui-kit/tabs';
 
-import { Tank, GasToxicity, Ceiling } from 'scuba-physics';
+import { GasToxicity, Ceiling, CircuitType } from 'scuba-physics';
 import { DiveResults } from '../../shared/diveresults';
+import { TankBound } from '../../shared/models';
 import { UnitConversion } from '../../shared/UnitConversion';
 import { Streamed } from '../../shared/streamed';
 import { DepthsService } from '../../shared/depths.service';
@@ -23,6 +23,12 @@ import { CalculatingComponent } from '../../controls/calculating/calculating.com
 import { TankChartComponent } from '../tank-chart/tank-chart.component';
 import { DiveIssuesComponent } from '../dive-issues/dive-issues.component';
 import { DurationPipe } from '../../pipes/duration.pipe';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
+import { TranslatePipe } from '@ngx-translate/core';
+import { LanguageService } from '../../shared/language.service';
+import { PreferencesStore } from '../../shared/preferencesStore';
+import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
+import { GasChartComponent } from '../gas-chart/gas-chart.component';
 
 @Component({
     selector: 'app-diveinfo',
@@ -32,17 +38,21 @@ import { DurationPipe } from '../../pipes/duration.pipe';
         CardHeaderComponent,
         FaIconComponent,
         MdbTabsModule,
+        MdbFormsModule,
         CalculatingComponent,
         TankChartComponent,
+        GasChartComponent,
         DiveIssuesComponent,
-        DecimalPipe,
-        DurationPipe
+        LocaleNumberPipe,
+        DurationPipe,
+        TranslatePipe
     ]
 })
 export class DiveInfoComponent extends Streamed implements AfterViewInit {
     @ViewChild('tabs') public tabs: MdbTabsComponent | undefined;
     public icon = faSlidersH;
     public iconShare = faShareFromSquare;
+    public readonly qrCodeIcon = faQrcode;
     public readonly warnIcon = faExclamationTriangle;
     private lastSelected = 0;
     private readonly issuesTabIndex = 2;
@@ -52,7 +62,9 @@ export class DiveInfoComponent extends Streamed implements AfterViewInit {
         private viewSwitch: ViewSwitchService,
         public units: UnitConversion,
         private dispatcher: ReloadDispatcher,
-        private schedules: DiveSchedules) {
+        private schedules: DiveSchedules,
+        private languages: LanguageService,
+        private preferences: PreferencesStore) {
         super();
 
         this.dispatcher.infoCalculated$.pipe(takeUntil(this.unsubscribe$))
@@ -65,8 +77,35 @@ export class DiveInfoComponent extends Streamed implements AfterViewInit {
         return this.viewSwitch.isComplex;
     }
 
-    public get tanks(): Tank[] {
-        return this.schedules.selectedTanks.tankData;
+    public get inLiters(): boolean {
+        return this.viewSwitch.consumptionInLiters;
+    }
+
+    public get showNotEnoughGas(): boolean {
+        return this.inLiters ? this.dive.notEnoughGasByGas : this.dive.notEnoughGas;
+    }
+
+    public get tanks(): TankBound[] {
+        return this.schedules.selectedTanks.tanks;
+    }
+
+    /** Rebreather dives show the consumed tanks grouped to rebreather and bailout tanks */
+    public get isRebreather(): boolean {
+        return this.schedules.selected.circuit !== CircuitType.oc;
+    }
+
+    /** Closed circuit rebreather tanks are diluent and oxygen, pSCR tanks are supply */
+    public get isClosedCircuit(): boolean {
+        const circuit = this.schedules.selected.circuit;
+        return circuit === CircuitType.mccr || circuit === CircuitType.eccr;
+    }
+
+    public get rebreatherTanks(): TankBound[] {
+        return this.schedules.selected.rebreatherTanks;
+    }
+
+    public get bailoutTanks(): TankBound[] {
+        return this.schedules.selected.bailoutTanks;
     }
 
     public get noDeco(): number {
@@ -97,7 +136,7 @@ export class DiveInfoComponent extends Streamed implements AfterViewInit {
             return TextConstants.cnsOverOneThousand;
         }
 
-        return formatNumber(this.dive.cns, 'en', '1.0-0');
+        return this.languages.formatNumber(this.dive.cns, '1.0-0');
     }
 
     public get surfaceGradient(): number {
@@ -149,7 +188,17 @@ export class DiveInfoComponent extends Streamed implements AfterViewInit {
     }
 
     public sharePlan(): void {
-        this.shareDive.sharePlan();
+        void this.shareDive.sharePlan();
+    }
+
+    public sharePlanQrCode(): void {
+        this.shareDive.sharePlanQrCode();
+    }
+
+    public switchInLiters(): void {
+        // both consumptions are already calculated, no need to trigger calculation
+        this.viewSwitch.switchConsumption();
+        this.preferences.save();
     }
 
     private selectedChanged(e: MdbTabChange): void {

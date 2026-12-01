@@ -3,7 +3,7 @@ import {
     AbstractControl, FormControl, FormGroup,
     NonNullableFormBuilder, ReactiveFormsModule
 } from '@angular/forms';
-import { maskitoTimeOptionsGenerator } from '@maskito/kit';
+import { maskitoTime } from '@maskito/kit';
 import { MaskitoDirective } from '@maskito/angular';
 import { MdbDropdownModule } from 'mdb-angular-ui-kit/dropdown';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
@@ -15,6 +15,7 @@ import { Streamed } from '../../shared/streamed';
 import { DateFormats } from '../../shared/formaters';
 import { InputControls } from '../../shared/inputcontrols';
 import { ValidatorGroups } from '../../shared/ValidatorGroups';
+import { TranslatePipe } from '@ngx-translate/core';
 
 
 @Component({
@@ -22,17 +23,18 @@ import { ValidatorGroups } from '../../shared/ValidatorGroups';
     templateUrl: './surface-interval.component.html',
     styleUrls: ['./surface-interval.component.scss'],
     imports: [
-    MaskitoDirective,
-    ReactiveFormsModule,
-    MdbDropdownModule,
-    MdbFormsModule
-]
+        MaskitoDirective,
+        ReactiveFormsModule,
+        MdbDropdownModule,
+        MdbFormsModule,
+        TranslatePipe
+    ]
 })
 export class SurfaceIntervalComponent extends Streamed implements OnInit {
     @Input() public form!: FormGroup;
     @Input() public controlName = 'surfaceInterval';
 
-    public readonly maskitoTimeOptions = maskitoTimeOptionsGenerator({
+    public readonly maskitoTimeOptions = maskitoTime({
         mode: 'HH:MM',
         timeSegmentMaxValues: { hours: 48 }
     });
@@ -41,14 +43,13 @@ export class SurfaceIntervalComponent extends Streamed implements OnInit {
         private schedules: DiveSchedules,
         private fb: NonNullableFormBuilder,
         private dispatcher: ReloadDispatcher,
-        private inputs: InputControls,
         private validators: ValidatorGroups) {
         super();
     }
 
     public get surfaceIntervalInvalid(): boolean {
         const surfaceControl = this.form.get(this.controlName) as AbstractControl;
-        return this.inputs.controlInValid(surfaceControl);
+        return InputControls.isControlInvalid(surfaceControl);
     }
 
     public get surfaceReadOnly(): boolean {
@@ -56,7 +57,7 @@ export class SurfaceIntervalComponent extends Streamed implements OnInit {
     }
 
     public get placeHolder(): string {
-        return this.surfaceReadOnly ? 'First dive' : 'HH:MM';
+        return this.surfaceReadOnly ? 'surfaceInterval.firstDive' : 'HH:MM';
     }
 
     private get surfaceInterval(): string | null {

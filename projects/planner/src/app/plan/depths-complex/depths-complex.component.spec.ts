@@ -19,7 +19,12 @@ import { DiveResults } from '../../shared/diveresults';
 import { ReloadDispatcher } from '../../shared/reloadDispatcher';
 import { DiveSchedules } from '../../shared/dive.schedules';
 import { ApplicationSettingsService } from '../../shared/ApplicationSettings';
-import {MdbModalService} from 'mdb-angular-ui-kit/modal';
+import { MdbModalService } from 'mdb-angular-ui-kit/modal';
+import { LanguageService } from '../../shared/language.service';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
+import { provideNoopAnimations } from '@angular/platform-browser/animations';
+import { renderOnPush } from '../../../testing/onPush.testing';
+import { planTestProviders } from '../../../testing/plan.testing';
 
 export class ComplexDepthsPage {
     constructor(private fixture: ComponentFixture<DepthsComplexComponent>) { }
@@ -73,7 +78,8 @@ describe('Depths Complex Component', () => {
                 PreferencesStore, Preferences,
                 DiveResults, ReloadDispatcher,
                 ApplicationSettingsService,
-                MdbModalService
+                MdbModalService, LanguageService, provideTestTranslate(),
+                provideNoopAnimations()
             ]
         })
             .compileComponents();
@@ -125,8 +131,7 @@ describe('Depths Complex Component', () => {
 
     describe('Invalid form prevents calculation after', () => {
         it('wrong level enddepth', () => {
-            const durationSpy = spyOn(depths, 'levelChanged')
-                .and.callThrough();
+            const durationSpy = vi.spyOn(depths, 'levelChanged');
 
             complexPage.durationInput(1).value = 'aaa';
             complexPage.durationInput(1).dispatchEvent(new Event('input'));
@@ -134,12 +139,107 @@ describe('Depths Complex Component', () => {
         });
 
         it('wrong level duration', () => {
-            const durationSpy = spyOn(depths, 'levelChanged')
-                .and.callThrough();
+            const durationSpy = vi.spyOn(depths, 'levelChanged');
 
             complexPage.depthInput(1).value = 'aaa';
             complexPage.depthInput(1).dispatchEvent(new Event('input'));
             expect(durationSpy).not.toHaveBeenCalled();
         });
+    });
+
+    describe('Modify dive menu', () => {
+        let schedules: DiveSchedules;
+        let originalDepth: number;
+        let originalBottomTime: number;
+
+        const clickItem = (id: string) => {
+            complexPage.debugElement('#modifyMenu').click();
+            fixture.detectChanges();
+            complexPage.debugElement(id).click();
+            fixture.detectChanges();
+        };
+
+        beforeEach(() => {
+            schedules = TestBed.inject(DiveSchedules);
+            originalDepth = depths.plannedDepthMeters;
+            originalBottomTime = depths.segments[1].duration;
+        });
+
+        it('+5 m modifies current dive depth', () => {
+            clickItem('#extendDepth');
+            expect(schedules.length).toBe(1);
+            expect(depths.plannedDepthMeters).toBe(originalDepth + 5);
+            expect(depths.segments[1].duration).toBe(originalBottomTime);
+        });
+
+        it('+5 min modifies current dive duration', () => {
+            clickItem('#extendDuration');
+            expect(schedules.length).toBe(1);
+            expect(depths.plannedDepthMeters).toBe(originalDepth);
+            expect(depths.segments[1].duration).toBe(originalBottomTime + 300);
+        });
+
+        it('+5 min, +5 m modifies current dive depth and duration', () => {
+            clickItem('#extendDepthAndDuration');
+            expect(schedules.length).toBe(1);
+            expect(depths.plannedDepthMeters).toBe(originalDepth + 5);
+            expect(depths.segments[1].duration).toBe(originalBottomTime + 300);
+        });
+
+        it('Reloads the levels form', () => {
+            clickItem('#extendDepth');
+            expect(complexPage.depthInput(1).value).toBe(String(originalDepth + 5));
+        });
+    });
+});
+
+describe('Depths Complex Component OnPush', () => {
+    let fixture: ComponentFixture<DepthsComplexComponent>;
+
+    const text = (): string | null => (fixture.nativeElement as HTMLElement).textContent;
+
+    beforeEach(async () => {
+        TestBed.configureTestingModule({
+            imports: [ReactiveFormsModule, DepthsComplexComponent],
+            providers: planTestProviders
+        });
+        fixture = await renderOnPush(DepthsComplexComponent);
+    });
+
+    it('renders gas of a tank changed in tanks', async () => {
+        const tankLabel = (): string | undefined =>
+            (fixture.nativeElement as HTMLElement).querySelector<HTMLInputElement>('[id^="tanks"]')?.value;
+        expect(tankLabel()).not.toContain('EAN50');
+
+        TestBed.inject(DiveSchedules).selectedTanks.tanks[0].o2 = 50;
+        TestBed.inject(ReloadDispatcher).sendTankChanged();
+        await fixture.whenStable();
+
+        expect(tankLabel()).toContain('EAN50');
+    });
+
+    it('renders levels reloaded outside the component', async () => {
+        const depths = TestBed.inject(DiveSchedules).selectedDepths;
+        expect(text()).not.toContain('42 min');
+
+        depths.levels[0].duration = 42;
+        TestBed.inject(ReloadDispatcher).sendDepthsReloaded(depths);
+        await fixture.whenStable();
+
+        expect(text()).toContain('42 min');
+    });
+
+    it('renders levels of the dive selected outside the component', async () => {
+        const rows = (): number => (fixture.nativeElement as HTMLElement).querySelectorAll('[id^="removeLevel"]').length;
+        const before = rows();
+        const schedules = TestBed.inject(DiveSchedules);
+        const second = schedules.add();
+        second.depths.addSegment();
+        second.depths.addSegment();
+
+        schedules.selected = second;
+        await fixture.whenStable();
+
+        expect(rows()).toBeGreaterThan(before);
     });
 });

@@ -1,14 +1,16 @@
 import {
-    Segments, Tanks, ProfileEvents, DepthConverterFactory,
+    AverageDepth, Segments, Tanks, ProfileEvents, DepthConverterFactory,
     Consumption, Time, Diver, OtuCalculator, CnsCalculator,
     DensityAtDepth, EventOptions, AlgorithmParams, BuhlmannAlgorithm,
     RestingParameters, Segment, PlanFactory, ConsumptionOptions,
-    Tank, ProfileTissues
+    Tank, ProfileTissues, CnsDailyCalculator, ConsumptionByGas,
+    BreathingModel, BreathingModelFactory, DepthConverter, Options,
+    SurfaceIntervalParameters
 } from 'scuba-physics';
 import {
     ProfileRequestDto, ProfileResultDto, ConsumptionRequestDto,
     ConsumptionResultDto, DiveInfoResultDto, DiveInfoRequestDto,
-    PlanRequestDto, SegmentDto
+    PlanRequestDto, SegmentDto, RestIntervalRequestDto, RestIntervalResultDto
 } from '../shared/serialization.model';
 import { DtoSerialization } from '../shared/dtoSerialization';
 
@@ -24,6 +26,22 @@ export class PlanningTasks {
         return {
             diveId: task.diveId,
             profile: profileDto
+        };
+    }
+
+    /** Definition of the whole dive planned by the user */
+    public static diveParameters(task: PlanRequestDto): AlgorithmParams {
+        const tanks = DtoSerialization.toTanks(task.tanks);
+        return this.profileParametersFromTask(task, tanks, task.plan);
+    }
+
+    /** Tissues over pressures while resting on the surface after the dive, used only by the heatmap */
+    public static restIntervalTissues(task: RestIntervalRequestDto): RestIntervalResultDto {
+        const tissues = DtoSerialization.toTissues(task.tissues);
+        const parameters = new SurfaceIntervalParameters(tissues, task.altitude, task.restInterval);
+        const statistics = new BuhlmannAlgorithm().applySurfaceIntervalStatistics(parameters);
+        return {
+            tissueOverPressures: statistics.tissueOverPressures
         };
     }
 
@@ -44,18 +62,27 @@ export class PlanningTasks {
         const noDecoLimit = algorithm.noDecoLimit(ndlParameters);
 
         const depthConverter = new DepthConverterFactory(task.options).create();
+        const breathing = PlanningTasks.breathingFor(task, parameters.options, tanks, depthConverter);
+        const startAscentIndex = parameters.segments.startAscentIndex;
         const originalProfile = DtoSerialization.toSegments(task.calculatedProfile, tanks);
-        const otu = new OtuCalculator(depthConverter).calculateForProfile(originalProfile);
-        const cns = new CnsCalculator(depthConverter).calculateForProfile(originalProfile);
-        const density = new DensityAtDepth(depthConverter).forProfile(originalProfile);
-        const averageDepth = Segments.averageDepth(originalProfile);
+        const otu = new OtuCalculator(depthConverter, breathing).calculateForProfile(originalProfile, startAscentIndex);
+        const cns = new CnsCalculator(depthConverter, breathing)
+            .calculateForRepetitiveDive(originalProfile, task.previousCns, task.surfaceInterval, startAscentIndex);
+        const dailyCnsCalculator = new CnsDailyCalculator(depthConverter, breathing);
+        const diveExposures = dailyCnsCalculator.exposuresForProfile(originalProfile, startAscentIndex);
+        const cnsExposures = CnsDailyCalculator.appendDive(task.previousCnsExposures, task.surfaceInterval, diveExposures);
+        const density = new DensityAtDepth(depthConverter, breathing).forProfile(originalProfile, startAscentIndex);
+        const averageDepths = new AverageDepth();
+        averageDepths.forProfile(originalProfile);
+        const averageDepth = averageDepths.average;
 
         const eventOptions: EventOptions = {
             maxDensity: task.eventOptions.maxDensity,
-            startAscentIndex: parameters.segments.startAscentIndex,
+            startAscentIndex: startAscentIndex,
             profile: originalProfile,
             ceilings: statistics.ceilings,
-            profileOptions: parameters.options
+            profileOptions: parameters.options,
+            breathing: breathing
         };
         const events = ProfileEvents.fromProfile(eventOptions);
         const eventsDto = DtoSerialization.fromEvents(events.items);
@@ -71,6 +98,8 @@ export class PlanningTasks {
             noDeco: noDecoLimit,
             otu: otu,
             cns: cns,
+            dailyCns: CnsDailyCalculator.total(cnsExposures),
+            cnsExposures: cnsExposures,
             density: DtoSerialization.fromDensity(density),
             averageDepth: averageDepth,
             events: eventsDto,
@@ -78,7 +107,7 @@ export class PlanningTasks {
             offgasingStartTime: offgasingStartRuntime,
             offgasingStartDepth: offgasingStartDepth,
             ceilings: statistics.ceilings,
-            tissues: DtoSerialization.fromTissuesHistory(statistics.tissues),
+            tissues: DtoSerialization.packTissuesHistory(statistics.tissues),
             tissueOverPressures: statistics.tissueOverPressures
         };
     }
@@ -86,7 +115,6 @@ export class PlanningTasks {
     /** 2.B calculate consumption only as the most time consuming operation */
     public static calculateConsumption(task: ConsumptionRequestDto): ConsumptionResultDto {
         const depthConverter = new DepthConverterFactory(task.options).create();
-        const consumption = new Consumption(depthConverter);
 
         // deserialize
         const tanks = DtoSerialization.toTanks(task.tanks);
@@ -98,6 +126,8 @@ export class PlanningTasks {
         const diver = new Diver(diverDto.rmv, diverDto.stressRmv);
 
         const options = DtoSerialization.toOptions(task.options);
+        const breathing = BreathingModelFactory.create(options, diver.rmv, tanks, depthConverter);
+        const consumption = new Consumption(depthConverter, breathing);
         const plan = PlanningTasks.selectConsumptionPlan(segments, task.isComplex);
         const consumptionOptions: ConsumptionOptions = {
             diver: diver,
@@ -110,16 +140,20 @@ export class PlanningTasks {
         // Max bottom changes tank consumed bars, so we need it calculate before real profile consumption
         const maxTime = consumption.calculateMaxBottomTime(plan, tanks, consumptionOptions, options, surfaceInterval);
 
-        const emergencyAscent = PlanFactory.emergencyAscent(originProfile, options, tanks, surfaceInterval);
+        // bottom is breathed by the dive breathing model, the ascent from bailout gases as open circuit
+        const emergencyAscent = PlanFactory.emergencyAscent(originProfile, options, tanks, breathing, surfaceInterval);
         let timeToSurface = Segments.duration(emergencyAscent);
         timeToSurface = Time.toMinutes(timeToSurface);
         consumption.consumeFromTanks2(originProfile, emergencyAscent, tanks, consumptionOptions);
+        // calculated both in one go, so the UI is able to switch between them without recalculation
+        const gases = new ConsumptionByGas(depthConverter, breathing).consume(originProfile, emergencyAscent, tanks, consumptionOptions);
 
         return {
             diveId: task.diveId,
             maxTime: maxTime,
             timeToSurface: timeToSurface,
             tanks: DtoSerialization.toConsumed(tanks),
+            gases: DtoSerialization.fromConsumedGases(gases),
             emergencyAscent: DtoSerialization.fromSegments(emergencyAscent),
         };
     }
@@ -142,6 +176,12 @@ export class PlanningTasks {
         const options = DtoSerialization.toOptions(task.options);
         const previousTissues = DtoSerialization.toTissues(task.previousTissues);
         const rest = new RestingParameters(previousTissues, task.surfaceInterval);
-        return AlgorithmParams.forMultilevelDive(segments, gases, options, rest);
+        const depthConverter = new DepthConverterFactory(options).create();
+        const breathing = PlanningTasks.breathingFor(task, options, tanks, depthConverter);
+        return AlgorithmParams.forMultilevelDive(segments, gases, options, breathing, rest);
+    }
+
+    private static breathingFor(task: PlanRequestDto, options: Options, tanks: Tank[], depthConverter: DepthConverter): BreathingModel {
+        return BreathingModelFactory.create(options, task.diver.rmv, tanks, depthConverter);
     }
 }

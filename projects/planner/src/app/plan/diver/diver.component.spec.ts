@@ -7,6 +7,7 @@ import { PpO2Component } from '../../controls/pp-o2/pp-o2.component';
 import { UnitConversion } from '../../shared/UnitConversion';
 import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { InputControls } from '../../shared/inputcontrols';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
 
 class DiverPage {
     constructor(private componentFixture: ComponentFixture<DiverComponent>) {}
@@ -36,14 +37,14 @@ describe('DiverComponent', () => {
 
     beforeEach(async () => {
         await TestBed.configureTestingModule({
-    imports: [ReactiveFormsModule, DiverComponent, PpO2Component],
-    providers: [
-        UnitConversion,
-        ValidatorGroups,
-        InputControls,
-        DecimalPipe
-    ]
-}).compileComponents();
+            imports: [ReactiveFormsModule, DiverComponent, PpO2Component],
+            providers: [
+                UnitConversion,
+                ValidatorGroups,
+                InputControls,
+                DecimalPipe, provideTestTranslate()
+            ]
+        }).compileComponents();
     });
 
     beforeEach(() => {

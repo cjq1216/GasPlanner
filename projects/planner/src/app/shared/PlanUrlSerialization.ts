@@ -2,19 +2,20 @@ import { Injectable } from '@angular/core';
 import _ from 'lodash';
 import {
     AirBreakOptions, OptionDefaults,
-    Diver, Options, SafetyStop, Salinity, Segment
+    Diver, Options, SafetyStop, Salinity, Segment,
+    CircuitType, RebreatherDefaults, RebreatherOptions
 } from 'scuba-physics';
 import { PlanValidation } from './PlanValidation';
 import { Preferences } from './preferences';
 import {
     AirBreaksDto,
     AppOptionsDto, AppPreferencesDto, DiverDto,
-    OptionsDto, SegmentDto, TankDto
+    OptionsDto, RebreatherDto, SegmentDto, TankDto
 } from './serialization.model';
 import { ViewSwitchService } from './viewSwitchService';
 import { TankBound } from './models';
 import { UnitConversion } from './UnitConversion';
-import { DiveSchedules } from './dive.schedules';
+import { DiveSchedule, DiveSchedules } from './dive.schedules';
 import { Logger } from './Logger';
 import { SettingsNormalizationService } from './settings-normalization.service';
 import { ApplicationSettingsService } from './ApplicationSettings';
@@ -85,6 +86,11 @@ class ParseContext {
         return Number(toParse);
     }
 
+    /** Used for optional values, which may be missing in older urls */
+    public parseNumberOrDefault(index: number, defaultValue: number): number {
+        return this.paramValues.length > index ? this.parseNumber(index) : defaultValue;
+    }
+
     /**
      * 解析枚举值
      * 将字符串转换为对应枚举类型
@@ -140,9 +146,7 @@ class ParseContext {
  * 1. 将潜水计划对象序列化为URL参数字符串
  * 2. 从URL参数反序列化还原潜水计划
  *
- * 序列化流程：对象 → JSON → Base64 → URL安全字符
- *
- * 由于只包含数字和枚举值，编解码过程安全可靠
+ * 通过紧凑的分隔符格式编码计划、气瓶和呼吸回路设置。
  */
 @Injectable()
 export class PlanUrlSerialization {
@@ -251,6 +255,41 @@ export class PlanUrlSerialization {
             oxygenDuration: OptionDefaults.airBreakOxygenDuration,
             bottomGasDuration: OptionDefaults.airBreakBottomGasDuration
         };
+    }
+
+    /**
+     * Optional rebreather group: index 0 = circuit type, the rest are indexed rebreather options:
+     * pSCR injection ratio, metabolic O2, mCCR oxygen flow, loop volume, setpoint,
+     * eCCR descent, bottom and deco setpoints, setpoint switch depth in meters.
+     * Missing values use defaults, missing group means open circuit.
+     */
+    private static fromRebreatherParam(rebreatherParam: string): RebreatherDto | undefined {
+        if (!rebreatherParam) {
+            return undefined;
+        }
+
+        // redundant values are ignored, as in other url parameters
+        const context = new ParseContext(rebreatherParam, ',');
+
+        return {
+            circuit: context.parseEnum<CircuitType>(0),
+            injectionRatio: context.parseNumberOrDefault(1, RebreatherDefaults.injectionRatio),
+            metabolicO2: context.parseNumberOrDefault(2, RebreatherDefaults.metabolicO2),
+            o2Flow: context.parseNumberOrDefault(3, RebreatherDefaults.o2Flow),
+            loopVolume: context.parseNumberOrDefault(4, RebreatherDefaults.loopVolume),
+            setpoint: context.parseNumberOrDefault(5, RebreatherDefaults.setpoint),
+            descentSetpoint: context.parseNumberOrDefault(6, RebreatherDefaults.descentSetpoint),
+            bottomSetpoint: context.parseNumberOrDefault(7, RebreatherDefaults.bottomSetpoint),
+            decoSetpoint: context.parseNumberOrDefault(8, RebreatherDefaults.decoSetpoint),
+            setpointSwitchDepth: context.parseNumberOrDefault(9, RebreatherDefaults.setpointSwitchDepth)
+        };
+    }
+
+    private static toRebreatherParam(rebreather: RebreatherOptions): string {
+        // all values for every rebreather, so the indexes stay stable
+        return `${rebreather.circuit},${rebreather.injectionRatio},${rebreather.metabolicO2},` +
+            `${rebreather.o2Flow},${rebreather.loopVolume},${rebreather.setpoint},` +
+            `${rebreather.descentSetpoint},${rebreather.bottomSetpoint},${rebreather.decoSetpoint},${rebreather.setpointSwitchDepth}`;
     }
 
     /**
@@ -426,7 +465,8 @@ export class PlanUrlSerialization {
      * @returns 完整的URL参数字符串
      */
     public toUrlFor(diveId: number): string {
-        const diveUrl = this.toDiveUrl(diveId);
+        const dive = this.schedules.byId(diveId) ?? this.schedules.selected;
+        const diveUrl = this.toDiveUrl(dive);
         const appOptions = this.toAppOptions();
         return `${diveUrl}&ao=${appOptions}`;
     }
@@ -468,7 +508,7 @@ export class PlanUrlSerialization {
     private applyDiveUrl(url: string, parsed: AppPreferencesDto): void {
         const diveUrl = this.subtractDiveUrl(url);
         const foundByUrl = _(this.schedules.dives).find(d => {
-            const currentUrl = this.toDiveUrl(d.id);
+            const currentUrl = this.toDiveUrl(d);
             // url is always in metric, so it is ok compare different units
             // But never finds similar dive in different units, since the values arent rounded or normalized yet
             return diveUrl === currentUrl;
@@ -518,19 +558,23 @@ export class PlanUrlSerialization {
 
     /**
      * 将指定潜水计划生成为URL参数字符串
-     * 包含气瓶、深度分段、潜水员信息和选项设置
+     * 包含气瓶、深度分段、潜水员信息、选项和再呼吸器设置
      * 重复性潜水会额外包含水面间隔时间
-     * @param diveId 潜水计划的ID
+     * @param dive 潜水计划
      * @returns URL参数字符串
      */
-    private toDiveUrl(diveId: number): string {
-        // always use selected dive, in case of multiple dives, we are unable to show the complete all dives url
-        const dive = this.schedules.byId(diveId)!;
+    private toDiveUrl(dive: DiveSchedule): string {
         const tanksParam = PlanUrlSerialization.toTanksParam(dive.tanksService.tanks);
         const depthsParam = PlanUrlSerialization.toDepthsParam(dive.depths.segments);
         const diParam = PlanUrlSerialization.toDiverParam(dive.optionsService.getDiver());
-        const optionsParam = PlanUrlSerialization.toOptionsParam(dive.optionsService.getOptions());
+        const options = dive.optionsService.getOptions();
+        const optionsParam = PlanUrlSerialization.toOptionsParam(options);
         let result = `t=${tanksParam}&de=${depthsParam}&di=${diParam}&o=${optionsParam}`;
+
+        // written only for rebreathers, so open circuit urls stay the same
+        if (dive.optionsService.isRebreather) {
+            result += `&r=${PlanUrlSerialization.toRebreatherParam(options.rebreather)}`;
+        }
 
         if(dive.isRepetitive) {
             result += `&si=${dive.surfaceInterval}`;
@@ -553,13 +597,16 @@ export class PlanUrlSerialization {
         const tanksParam = params.get('t') || '';
         const depthsParam = params.get('de') || '';
         const siParam = params.get('si') || '';
+        const rebreatherParam = params.get('r') || '';
         const siContext = new ParseContext(siParam, ',');
 
         const tanks = PlanUrlSerialization.fromTanksParam(tanksParam);
+        const options = PlanUrlSerialization.fromOptionsParam(optionsParam);
+        options.rebreather = PlanUrlSerialization.fromRebreatherParam(rebreatherParam);
         const parsed: AppPreferencesDto = {
             options: this.fromAppSettingsParam(appSettingsParam),
             dives: [{
-                options: PlanUrlSerialization.fromOptionsParam(optionsParam),
+                options: options,
                 diver: PlanUrlSerialization.fromDiverParam(diverParam),
                 tanks: tanks,
                 plan: PlanUrlSerialization.fromDepthsParam(tanks, depthsParam),
@@ -590,7 +637,8 @@ export class PlanUrlSerialization {
             icdIgnored: this.appSettings.settings.icdIgnored,
             densityIgnored: this.appSettings.settings.densityIgnored,
             noDecoIgnored: this.appSettings.settings.noDecoIgnored,
-            missingAirBreakIgnored: this.appSettings.settings.missingAirBreakIgnored
+            missingAirBreakIgnored: this.appSettings.settings.missingAirBreakIgnored,
+            consumptionInLiters: this.viewSwitch.consumptionInLiters
         };
     }
 }

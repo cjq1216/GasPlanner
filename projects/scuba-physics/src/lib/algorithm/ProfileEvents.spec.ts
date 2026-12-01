@@ -2,7 +2,7 @@ import { BuhlmannAlgorithm } from './BuhlmannAlgorithm';
 import { Salinity } from '../physics/pressure-converter';
 import { Gas, Gases } from '../gases/Gases';
 import { Options, SafetyStop } from './Options';
-import { OptionExtensions } from './Options.spec';
+import { OptionExtensions } from './Options.testing';
 import { Ceiling, EventType, Events, Event } from './CalculatedProfile';
 import { EventOptions, ProfileEvents } from './ProfileEvents';
 import { Segment, Segments } from '../depths/Segments';
@@ -11,7 +11,7 @@ import { Tank } from '../consumption/Tanks';
 import { GasDensity } from '../gases/GasDensity';
 import { Precision } from '../common/precision';
 import { StandardGases } from '../gases/StandardGases';
-import { AlgorithmParams } from "./BuhlmannAlgorithmParameters";
+import { AlgorithmParams } from './BuhlmannAlgorithmParameters';
 
 interface EventAssert {
     depth: number;
@@ -28,7 +28,8 @@ describe('Profile Events', () => {
         startAscentIndex: startAscentIndex,
         profile: profile,
         ceilings: ceilings,
-        profileOptions: profileOptions
+        profileOptions: profileOptions,
+        breathing: OptionExtensions.openCircuit(profileOptions)
     });
 
     const calculateEvents = (gases: Gases, segments: Segments, salinity: Salinity, safetyStop: SafetyStop): Events => {
@@ -39,7 +40,8 @@ describe('Profile Events', () => {
 
     const calculateEventsByOptions = (gases: Gases, segments: Segments, algorithmOptions: Options): Events => {
         const algorithm = new BuhlmannAlgorithm();
-        const parameters = AlgorithmParams.forMultilevelDive(segments, gases, algorithmOptions);
+        const openCircuit = OptionExtensions.openCircuit(algorithmOptions);
+        const parameters = AlgorithmParams.forMultilevelDive(segments, gases, algorithmOptions, openCircuit);
         const decoPlan = algorithm.decompressionStatistics(parameters);
         const eventOptions = createEventOption(3, decoPlan.segments, decoPlan.ceilings, algorithmOptions);
         const events = ProfileEvents.fromProfile(eventOptions);
@@ -412,7 +414,7 @@ describe('Profile Events', () => {
             const events = calculateEvents(gases, segments, Salinity.fresh, SafetyStop.never);
 
             assertEvents(events.items, [
-                { type: EventType.noDecoEnd, timeStamp: 3746, depth: 16, gas: undefined }
+                { type: EventType.noDecoEnd, timeStamp: 3745, depth: 16, gas: undefined }
             ]);
         });
 
@@ -432,7 +434,7 @@ describe('Profile Events', () => {
             assertEvents(events.items, [
                 { type: EventType.noDecoEnd, timeStamp: 836, depth: 30, gas: undefined },
                 { type: EventType.brokenCeiling, timeStamp: 1856, depth: 6.44, gas: undefined },
-                { type: EventType.brokenCeiling, timeStamp: 2051, depth: 2.85, gas: undefined }
+                { type: EventType.brokenCeiling, timeStamp: 2051, depth: 2.84, gas: undefined }
             ]);
         });
     });
@@ -457,6 +459,35 @@ describe('Profile Events', () => {
                 { type: EventType.gasSwitch, timeStamp: Time.oneMinute * 14, depth: 21, gas: StandardGases.ean50 },
                 { type: EventType.isobaricCounterDiffusion, timeStamp: Time.oneMinute * 14, depth: 21, gas: StandardGases.ean50 }
             ]);
+        });
+
+        it('from 18/45 to Ean50 is 4 % of nitrogen over the limit', () => {
+            const segments = new Segments();
+            segments.add(21, StandardGases.trimix1845, Time.oneMinute * 4);
+            segments.addFlat(StandardGases.trimix1845, Time.oneMinute);
+            segments.add(0, StandardGases.ean50, Time.oneMinute * 6);
+
+            const eventOptions = createEventOption(2, segments.items, emptyCeilings, options);
+            const events = ProfileEvents.fromProfile(eventOptions);
+            const icd = events.items.find(e => e.type === EventType.isobaricCounterDiffusion);
+
+            // N2: 37 % -> 50 % = +13 %, allowed 45 % He / 5 = 9 %
+            expect(icd?.value).toBeCloseTo(0.04, 6);
+        });
+
+        it('from 21/35 to air is 28 % of nitrogen over the limit', () => {
+            const segments = new Segments();
+            segments.add(21, StandardGases.trimix2135, Time.oneMinute * 4);
+            segments.addFlat(StandardGases.trimix2135, Time.oneMinute);
+            segments.add(0, StandardGases.air, Time.oneMinute * 6);
+
+            const eventOptions = createEventOption(2, segments.items, emptyCeilings, options);
+            const events = ProfileEvents.fromProfile(eventOptions);
+            const icd = events.items.find(e => e.type === EventType.isobaricCounterDiffusion);
+
+            const expected = StandardGases.air.fN2 - StandardGases.trimix2135.fN2 - StandardGases.trimix2135.fHe / 5;
+            expect(icd?.value).toBeCloseTo(expected, 6);
+            expect(icd?.value).toBeCloseTo(0.28, 2);
         });
 
         it('21/35 to 35/25 doesn\'t add the event', () => {

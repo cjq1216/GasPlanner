@@ -1,4 +1,4 @@
-import { Injectable } from '@angular/core';
+import { Injectable, signal } from '@angular/core';
 import { Level, TankBound } from './models';
 import { Plan } from './plan.service';
 import { UnitConversion } from './UnitConversion';
@@ -7,7 +7,7 @@ import { Streamed } from './streamed';
 import { takeUntil } from 'rxjs';
 import { OptionsService } from './options.service';
 import {
-    Tank, Segment, GasNames, Precision, GasToxicity
+    Tank, Segment, GasNames, Precision, GasToxicity, Time
 } from 'scuba-physics';
 import { DiveResults } from './diveresults';
 import { ReloadDispatcher } from './reloadDispatcher';
@@ -18,10 +18,11 @@ import { ReloadDispatcher } from './reloadDispatcher';
  */
 @Injectable()
 export class DepthsService extends Streamed {
+    /** in seconds */
+    private static readonly extendDuration = Time.toSeconds(5);
     /** 当前潜水计划的层级列表 */
     private _levels: Level[] = [];
-    /** 气体毒性计算器（用于氧分压计算） */
-    private toxicity: GasToxicity;
+    private readonly _version = signal(0);
     /** 潜水计划核心对象 */
     private plan = new Plan();
 
@@ -32,8 +33,8 @@ export class DepthsService extends Streamed {
         private optionsService: OptionsService,
         private dispatcher: ReloadDispatcher) {
         super();
-        this.toxicity = this.optionsService.toxicity;
 
+        // this enforces to initialize the levels, needs to be called after subscribe to plan
         // 确保层级被初始化，需要在订阅 plan 后调用
         // 如果计划深度为 0，初始化为默认最小深度（30m 或 100ft）
         if(this.plan.maxDepth === 0) {
@@ -55,6 +56,7 @@ export class DepthsService extends Streamed {
      * 每个 Level 包含深度、气瓶、段时间等详细信息
      */
     public get levels(): Level[] {
+        this._version();
         return this._levels;
     }
 
@@ -63,7 +65,7 @@ export class DepthsService extends Streamed {
      * 用于底层计划操作和外部数据交换
      */
     public get segments(): Segment[] {
-        return this.plan.segments;
+        return this.trackedPlan.segments;
     }
 
     /**
@@ -72,7 +74,7 @@ export class DepthsService extends Streamed {
      * @returns 高氧混合气名称（如 "Air", "EAN32", "EAN36" 等）
      */
     public get bestNitroxMix(): string {
-        const o2 = this.toxicity.bestNitroxMix(this.plan.maxDepth) / 100;
+        const o2 = this.toxicity.bestNitroxMix(this.trackedPlan.maxDepth) / 100;
         return GasNames.nameFor(o2);
     }
 
@@ -89,12 +91,13 @@ export class DepthsService extends Streamed {
      * 内部计算使用的标准单位
      */
     public get plannedDepthMeters(): number {
-        return this.plan.maxDepth;
+        return this.trackedPlan.maxDepth;
     }
 
     /** 获取计划总时长（分钟）*/
+    /** in minutes */
     public get planDuration(): number {
-        return this.plan.duration;
+        return this.trackedPlan.duration;
     }
 
     /**
@@ -102,7 +105,7 @@ export class DepthsService extends Streamed {
      * 当免减压时间不足时为 true
      */
     public get notEnoughTime(): boolean {
-        return this.plan.notEnoughTime;
+        return this.trackedPlan.notEnoughTime;
     }
 
     /**
@@ -110,7 +113,7 @@ export class DepthsService extends Streamed {
      * 指示从水面下潜到开始上升的总时间
      */
     public get startAscentTime(): number {
-        return this.plan.startAscentTime;
+        return this.trackedPlan.startAscentTime;
     }
 
     /**
@@ -118,7 +121,7 @@ export class DepthsService extends Streamed {
      * 当潜水计划超出安全限制时为 true
      */
     public get needsReturn(): boolean {
-        return this.plan.needsReturn;
+        return this.trackedPlan.needsReturn;
     }
 
     /**
@@ -126,7 +129,7 @@ export class DepthsService extends Streamed {
      * 用于确定减压计算从哪个段开始
      */
     public get startAscentIndex(): number {
-        return this.plan.startAscentIndex;
+        return this.trackedPlan.startAscentIndex;
     }
 
     /**
@@ -134,7 +137,13 @@ export class DepthsService extends Streamed {
      * 用于验证计划是否有效
      */
     public get minimumSegments(): boolean {
-        return this.plan.minimumSegments;
+        return this.trackedPlan.minimumSegments;
+    }
+
+    /** Read each time, plan is edited in place, the version tracks that */
+    private get trackedPlan(): Plan {
+        this._version();
+        return this.plan;
     }
 
     /**
@@ -142,7 +151,17 @@ export class DepthsService extends Streamed {
      * 主要用于单气瓶潜水或计划初始化
      */
     private get firstTank(): Tank {
-        return this.tanksService.firstTank.tank;
+        return this.tanksService.firstTank.algorithmTank;
+    }
+
+    /** Read from the options each time to track their changes */
+    private get toxicity(): GasToxicity {
+        return this.optionsService.toxicity;
+    }
+
+    /** in meters */
+    private get extendDepthMeters(): number {
+        return this.units.toMeters(this.units.defaults.extendDepth);
     }
 
     /**
@@ -218,6 +237,21 @@ export class DepthsService extends Streamed {
         this.levelChanged();
     }
 
+    /** Adds 5 m (15 ft) to the deepest segment */
+    public extendDeepestDepth(): void {
+        this.extendDeepest(this.extendDepthMeters, 0);
+    }
+
+    /** Adds 5 minutes to the deepest segment */
+    public extendDeepestDuration(): void {
+        this.extendDeepest(0, DepthsService.extendDuration);
+    }
+
+    /** Adds 5 m (15 ft) and 5 minutes to the deepest segment */
+    public extendDeepestDepthAndDuration(): void {
+        this.extendDeepest(this.extendDepthMeters, DepthsService.extendDuration);
+    }
+
     /**
      * 层级变更后的回调处理
      * 修复深度顺序并通知系统应用已变更
@@ -253,6 +287,7 @@ export class DepthsService extends Streamed {
      * 不发送事件，因为需要统一处理所有潜水的变化
      * 用于初始化或重置计划为标准配置
      */
+    /** does not send any vent since it needs to be handled for all dives at once */
     public setSimple(): void {
         this.plan.setSimple(this.plan.maxDepth, this.plan.duration, this.firstTank, this.optionsService.getOptions());
         this.updateLevels();
@@ -264,6 +299,7 @@ export class DepthsService extends Streamed {
      */
     public fixDepths(): void {
         this.plan.fixDepths();
+        this.changed();
     }
 
     /**
@@ -275,6 +311,11 @@ export class DepthsService extends Streamed {
         const options = this.optionsService.getOptions();
         this.plan.assignDepth(newDepth, this.firstTank, options);
         this.updateLevels();
+    }
+
+    private extendDeepest(depthDelta: number, durationDelta: number): void {
+        this.plan.extendDeepest(depthDelta, durationDelta);
+        this.depthsReloaded();
     }
 
     /**
@@ -293,6 +334,7 @@ export class DepthsService extends Streamed {
      * 发送深度变更事件，触发 UI 更新
      */
     private apply(): void {
+        this.changed();
         this.dispatcher.sendDepthChanged();
     }
 
@@ -302,6 +344,7 @@ export class DepthsService extends Streamed {
      * @param removed 被移除的气瓶
      */
     private tankRemoved(removed: Tank): void {
+        this.changed();
         this.plan.resetSegments(removed, this.firstTank);
         this.dispatcher.sendDepthChanged();
     }
@@ -322,6 +365,11 @@ export class DepthsService extends Streamed {
         });
 
         this._levels = converted;
+        this.changed();
+    }
+
+    private changed(): void {
+        this._version.update(v => v + 1);
     }
 
     /**

@@ -5,12 +5,13 @@ import { InputControls } from '../../shared/inputcontrols';
 import { UnitConversion } from '../../shared/UnitConversion';
 import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-depth',
     templateUrl: './depth.component.html',
     styleUrls: ['./depth.component.scss'],
-    imports: [ReactiveFormsModule, MdbFormsModule]
+    imports: [ReactiveFormsModule, MdbFormsModule, TranslatePipe]
 })
 export class DepthComponent implements OnInit {
     @Input() public depthForm!: FormGroup;
@@ -21,15 +22,15 @@ export class DepthComponent implements OnInit {
     @Output() public depthChange = new EventEmitter<number>();
     @Output() public assignMaxDepth = new EventEmitter();
 
-    constructor(private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
+    constructor(
+        private fb: NonNullableFormBuilder,
         private validators: ValidatorGroups,
-        public units: UnitConversion) {
-    }
+        public units: UnitConversion
+    ) {}
 
     public get depthInvalid(): boolean {
         const depthField = this.depthForm.get(this.controlName);
-        return !depthField || this.inputs.controlInValid(depthField);
+        return !depthField || InputControls.isControlInvalid(depthField);
     }
 
     public depthChanged() {

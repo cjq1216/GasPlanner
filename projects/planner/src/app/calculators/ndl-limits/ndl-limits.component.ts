@@ -1,6 +1,7 @@
 import { Component, OnInit } from '@angular/core';
 import { FormGroup, NonNullableFormBuilder } from '@angular/forms';
-import { Location, DecimalPipe } from '@angular/common';
+import { Location } from '@angular/common';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 import { faTable } from '@fortawesome/free-solid-svg-icons';
 import {
     Options, Salinity, Tank, GasToxicity, Precision
@@ -20,12 +21,14 @@ import { PpO2Component } from '../../controls/pp-o2/pp-o2.component';
 import { SalinityComponent } from '../../controls/salinity/salinity.component';
 import { AltitudeComponent } from '../../controls/altitude/altitude.component';
 import { GradientsComponent } from '../../controls/gradients/gradients.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-ndl-limits',
     templateUrl: './ndl-limits.component.html',
     styleUrls: ['./ndl-limits.component.scss'],
-    imports: [CardHeaderComponent, OxygenComponent, PpO2Component, SalinityComponent, AltitudeComponent, GradientsComponent, DecimalPipe]
+    imports: [CardHeaderComponent, OxygenComponent, PpO2Component, SalinityComponent, AltitudeComponent, GradientsComponent,
+        LocaleNumberPipe, TranslatePipe]
 })
 export class NdlLimitsComponent implements OnInit {
     public icon = faTable;
@@ -77,6 +80,8 @@ export class NdlLimitsComponent implements OnInit {
         }
 
         this.limits = this.ndl.calculate(this.tank.tank.gas, this.options);
+        // new instance, so the gas label shows maximum depths of the changed options
+        this.toxicity = new GasToxicity(this.options);
         const indexOffset = 4; // 4 times the minimum 3 m depth (= 12 m)
 
         for (let index = 0; index < this.limits.length; index++) {
@@ -110,7 +115,7 @@ export class NdlLimitsComponent implements OnInit {
     }
 
     private loadState(): void {
-        let state: NdlViewState = this.viewStates.loadView(KnownViews.ndl);
+        let state = this.viewStates.loadView<NdlViewState>(KnownViews.ndl);
 
         if (!state) {
             state = this.createState();

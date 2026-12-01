@@ -20,6 +20,8 @@ import { DiveSchedules } from '../../shared/dive.schedules';
 import { ValidatorGroups } from '../../shared/ValidatorGroups';
 import { ApplicationSettingsService } from '../../shared/ApplicationSettings';
 import { InputControls } from '../../shared/inputcontrols';
+import { provideTestTranslate } from '../../../testing/translate-testing.helpers';
+import { LanguageService } from '../../shared/language.service';
 
 describe('NdlLimits component', () => {
     let component: NdlLimitsComponent;
@@ -37,7 +39,7 @@ describe('NdlLimits component', () => {
                 OptionsService, ValidatorGroups,
                 ApplicationSettingsService,
                 MdbModalService, InputControls,
-                DecimalPipe
+                DecimalPipe, provideTestTranslate(), LanguageService
             ],
             imports: [RouterModule.forRoot([]), NdlLimitsComponent]
         }).compileComponents();
@@ -70,8 +72,10 @@ describe('NdlLimits component', () => {
         }));
 
 
-    it('Changing values doesn\'t affect main options', inject([OptionsService],
-        (sut: OptionsService) => {
+    it('Changing values doesn\'t affect main options', inject([DiveSchedules],
+        (schedules: DiveSchedules) => {
+            const plannerOptions = schedules.selectedOptions;
+            const { altitude, gfLow, gfHigh, salinity, maxPpO2 } = plannerOptions;
             const options = component.options;
             options.altitude = 200;
             options.gfLow = 0.2;
@@ -79,11 +83,11 @@ describe('NdlLimits component', () => {
             options.salinity = Salinity.brackish;
             options.maxPpO2 = 1.1;
 
-            expect(sut.altitude).toBe(0);
-            expect(sut.gfLow).toBe(0.4);
-            expect(sut.gfHigh).toBe(0.85);
-            expect(sut.salinity).toBe(Salinity.fresh);
-            expect(sut.maxPpO2).toBe(1.4);
+            expect(plannerOptions.altitude).toBe(altitude);
+            expect(plannerOptions.gfLow).toBe(gfLow);
+            expect(plannerOptions.gfHigh).toBe(gfHigh);
+            expect(plannerOptions.salinity).toBe(salinity);
+            expect(plannerOptions.maxPpO2).toBe(maxPpO2);
         }));
 
     describe('Imperial units', () => {

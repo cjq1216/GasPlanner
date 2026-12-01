@@ -1,7 +1,7 @@
-import {Injectable} from '@angular/core';
-import {PreferencesStore} from './preferencesStore';
-import {DiveSchedule, DiveSchedules} from './dive.schedules';
-import {DelayedScheduleService} from './delayedSchedule.service';
+import { Injectable } from '@angular/core';
+import { PreferencesStore } from './preferencesStore';
+import { DiveSchedule, DiveSchedules } from './dive.schedules';
+import { DelayedScheduleService } from './delayedSchedule.service';
 import { SubViewStorage } from './subViewStorage';
 
 @Injectable()
@@ -13,6 +13,7 @@ export class ManagedDiveSchedules {
         private viewStore: SubViewStorage
     ) {
         this.preferences.ensureDefault();
+        // consider speedup start by storing calculated final tissues to prevent calculation of all dives
         // 考虑通过存储计算后的最终组织腔室来加速启动，避免计算所有潜水
         this.loadAll();
     }
@@ -47,10 +48,19 @@ export class ManagedDiveSchedules {
      * 从选中日程复制偏好设置到新日程，并保存偏好
      */
     public cloneSelected(): void {
-        const toLoadFrom = this.schedules.selected;
-        const added = this.schedules.add();
-        this.preferences.loadFrom(toLoadFrom, added);
-        this.preferences.save();
+        this.cloneSelectedAndModify(() => {});
+    }
+
+    public cloneSelectedDeeper(): void {
+        this.cloneSelectedAndModify(added => added.depths.extendDeepestDepth());
+    }
+
+    public cloneSelectedLonger(): void {
+        this.cloneSelectedAndModify(added => added.depths.extendDeepestDuration());
+    }
+
+    public cloneSelectedDeeperAndLonger(): void {
+        this.cloneSelectedAndModify(added => added.depths.extendDeepestDepthAndDuration());
     }
 
     /**
@@ -92,6 +102,7 @@ export class ManagedDiveSchedules {
      */
     public loadAll(){
         this.preferences.load();
+        // we dont need to load the selected dive, since it is loaded by preferences
         // 不需要显式加载选中的潜水，因为它已经在偏好加载时完成了
         this.schedule.startScheduling();
     }
@@ -101,9 +112,19 @@ export class ManagedDiveSchedules {
      * @param newIndex 新的日程索引
      */
     public select(newIndex: number): void {
+        // order matters, since first update main view and second enforces save preferences
         // 顺序很重要：先更新主视图，再保存偏好设置
         this.viewStore.setSelectedDive(newIndex);
         this.schedules.setSelectedIndex(newIndex);
+    }
+
+    /** Creates new dive as copy of the selected one and applies the modification only to the new dive. */
+    private cloneSelectedAndModify(modify: (added: DiveSchedule) => void): void {
+        const toLoadFrom = this.schedules.selected;
+        const added = this.schedules.add();
+        this.preferences.loadFrom(toLoadFrom, added);
+        modify(added);
+        this.preferences.save();
     }
 
     /**

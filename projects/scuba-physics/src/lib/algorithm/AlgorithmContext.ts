@@ -9,8 +9,9 @@ import { Options } from './Options';
 import { DepthConverter } from '../physics/depth-converter';
 import { Time } from '../physics/Time';
 import { StandardGases } from '../gases/StandardGases';
-import { FeatureFlags } from '../common/featureFlags';
-import { LoadedTissues, TissueOverPressures } from "./Tissues.api";
+import { LoadedTissues, TissueOverPressures } from './Tissues.api';
+import { Precision } from '../common/precision';
+import { BreathingModel } from '../ccr/BreathingModel';
 
 export interface ContextMemento {
     lastTissues: LoadedTissues;
@@ -29,6 +30,8 @@ export class AlgorithmContext {
     public tissuesHistory: LoadedTissues[] = [];
     /** in seconds */
     public runTime = 0;
+    /** True for segments after the deepest point of the dive, including the generated ascent */
+    public isAscent = false;
 
     private tissues: Tissues;
     private _oxygenStarted = 0;
@@ -39,13 +42,14 @@ export class AlgorithmContext {
     private levels: DepthLevels;
     private gasSource: OCGasSource;
     /** This is performance optimization to call only necessary methods */
-    private collectStatistics: (depth: number) => void = this.noStatistics;
+    private collectStatistics: (depth: number) => void = this.noStatistics.bind(this);
 
     private constructor(
         public gases: Gases,
         public segments: Segments,
         public options: Options,
         public depthConverter: DepthConverter,
+        public readonly breathing: BreathingModel,
         currentTissues: LoadedTissues) {
         this.tissues = Tissues.createLoaded(currentTissues);
         this.gradients = new SubSurfaceGradientFactors(depthConverter, options, this.tissues);
@@ -65,39 +69,12 @@ export class AlgorithmContext {
         this.gasSource = new OCGasSource(gases, options);
     }
 
-    public static createWithoutStatistics(
-        gases: Gases,
-        segments: Segments,
-        options: Options,
-        depthConverter: DepthConverter,
-        currentTissues: LoadedTissues): AlgorithmContext {
-        return new AlgorithmContext(gases, segments, options, depthConverter, currentTissues);
-    }
-
-    public static createForCeilings(
-        gases: Gases,
-        segments: Segments,
-        options: Options,
-        depthConverter: DepthConverter,
-        currentTissues: LoadedTissues): AlgorithmContext {
-        const context = new AlgorithmContext(gases, segments, options, depthConverter, currentTissues);
-        context.collectStatistics = context.addCeilingStatistics;
-        return context;
-    }
-
-    public static createForFullStatistics(
-        gases: Gases,
-        segments: Segments,
-        options: Options,
-        depthConverter: DepthConverter,
-        currentTissues: LoadedTissues): AlgorithmContext {
-        const context = new AlgorithmContext(gases, segments, options, depthConverter, currentTissues);
-        context.collectStatistics = context.addFullStatistics;
-        return context;
-    }
-
     public get currentGas(): Gas {
         return this._currentGas;
+    }
+
+    public get usesGasSwitching(): boolean {
+        return this.breathing.usesGasSwitching;
     }
 
     public get ascentSpeed(): number {
@@ -122,7 +99,7 @@ export class AlgorithmContext {
     }
 
     public get shouldAddAirBreaks(): boolean {
-        return this.isBreathingOxygen && this.options.airBreaks.enabled;
+        return this.breathing.usesAirBreaks && this.isBreathingOxygen && this.options.airBreaks.enabled;
     }
 
     public get runTimeOnOxygen(): number {
@@ -155,13 +132,50 @@ export class AlgorithmContext {
         this._currentGas = newValue;
     }
 
+    public static createWithoutStatistics(
+        this: void,
+        gases: Gases,
+        segments: Segments,
+        options: Options,
+        depthConverter: DepthConverter,
+        breathing: BreathingModel,
+        currentTissues: LoadedTissues): AlgorithmContext {
+        return new AlgorithmContext(gases, segments, options, depthConverter, breathing, currentTissues);
+    }
+
+    public static createForCeilings(
+        this: void,
+        gases: Gases,
+        segments: Segments,
+        options: Options,
+        depthConverter: DepthConverter,
+        breathing: BreathingModel,
+        currentTissues: LoadedTissues): AlgorithmContext {
+        const context = new AlgorithmContext(gases, segments, options, depthConverter, breathing, currentTissues);
+        context.collectStatistics = context.addCeilingStatistics.bind(context);
+        return context;
+    }
+
+    public static createForFullStatistics(
+        this: void,
+        gases: Gases,
+        segments: Segments,
+        options: Options,
+        depthConverter: DepthConverter,
+        breathing: BreathingModel,
+        currentTissues: LoadedTissues): AlgorithmContext {
+        const context = new AlgorithmContext(gases, segments, options, depthConverter, breathing, currentTissues);
+        context.collectStatistics = context.addFullStatistics.bind(context);
+        return context;
+    }
+
     /** use this just before calculating ascent to be able calculate correct speeds */
     public markAverageDepth(): void {
         this.speeds.markAverageDepth(this.segments);
     }
 
     public withoutStatistics() : AlgorithmContext {
-        this.collectStatistics = this.noStatistics;
+        this.collectStatistics = this.noStatistics.bind(this);
         return this;
     }
 
@@ -186,20 +200,9 @@ export class AlgorithmContext {
         this.collectStatistics(currentDepth);
     }
 
-    private noStatistics(currentDepth: number): void {}
-
-    private addCeilingStatistics(currentDepth: number): void {
-        this.addCeiling();
-    }
-
-    private addFullStatistics(currentDepth: number): void {
-        this.addCeiling();
-
-        // following methods slow down calculation 2x
-        this.tissuesHistory.push(this.tissues.finalState());
-        const ambientPressure = this.depthConverter.toBar(currentDepth);
-        const currentOverPressures = this.tissues.saturationRatio(ambientPressure);
-        this.tissueOverPressures.push(currentOverPressures);
+    /** Gas loaded into tissues for the segment */
+    public inspiredGas(segment: Segment): Gas {
+        return this.breathing.inspiredGas(segment.gas, segment.startDepth, this.isAscent);
     }
 
     public loadTissues(segment: LoadSegment, gas: Gas): number {
@@ -247,15 +250,48 @@ export class AlgorithmContext {
 
     public addGasSwitchSegment(): Segment {
         const duration = this.options.gasSwitchDuration * Time.oneMinute;
-        return this.addStopSegment(duration);
+        const rounded = this.roundStopDuration(this.runTime, duration);
+        return this.addStopSegment(rounded);
     }
 
     public addStopSegment(duration: number): Segment {
         return this.segments.addFlat(this.currentGas, duration);
     }
 
+    /**
+     * Prolongs the stop duration so, that the stop ends at runtime rounded to the deco stop duration.
+     * E.g. when rounding stops to minutes, the stop ends at whole minute runtime.
+     * @param stopStart runtime in seconds at which the stop starts
+     * @param stopDuration minimum required stop duration in seconds
+     * @returns adjusted stop duration in seconds, not shorter than the required duration
+     */
+    public roundStopDuration(stopStart: number, stopDuration: number): number {
+        if (stopDuration <= 0) {
+            return stopDuration;
+        }
+
+        const stopEnd = Precision.ceilDistance(stopStart + stopDuration, this.decoStopDuration);
+        return stopEnd - stopStart;
+    }
+
     public airBreakGas(): Gas {
         return this.gasSource.airBreakGas(this.currentDepth, this.currentGas);
+    }
+
+    private noStatistics(): void {}
+
+    private addCeilingStatistics(): void {
+        this.addCeiling();
+    }
+
+    private addFullStatistics(currentDepth: number): void {
+        this.addCeiling();
+
+        // following methods slow down calculation 2x
+        this.tissuesHistory.push(this.tissues.finalState());
+        const ambientPressure = this.depthConverter.toBar(currentDepth);
+        const currentOverPressures = this.tissues.saturationRatio(ambientPressure);
+        this.tissueOverPressures.push(currentOverPressures);
     }
 }
 

@@ -10,10 +10,15 @@ import { ViewSwitchService } from './viewSwitchService';
 import { DepthsService } from './depths.service';
 import { ReloadDispatcher } from './reloadDispatcher';
 import { DiveSchedules } from './dive.schedules';
+import { englishCircuitNames } from './circuit-names.testing';
 import { SettingsNormalizationService } from './settings-normalization.service';
-import { AirBreakOptions, Diver } from 'scuba-physics';
+import {
+    AirBreakOptions, CircuitType, Diver,
+    RebreatherDefaults, RebreatherOptions
+} from 'scuba-physics';
 import { ApplicationSettingsService } from './ApplicationSettings';
 import { QuizService } from './learn/quiz.service';
+import { LanguageService } from './language.service';
 
 class TestSut {
     constructor(
@@ -47,11 +52,12 @@ describe('Url Serialization', () => {
         const units = new UnitConversion();
         const dispatcher = new ReloadDispatcher();
         units.imperialUnits = imperial;
-        const schedules = new DiveSchedules(units, dispatcher);
+        const schedules = new DiveSchedules(units, dispatcher, englishCircuitNames());
         const viewSwitch = new ViewSwitchService(schedules);
         const appSettings = new ApplicationSettingsService(units);
         const planner = new PlannerService(schedules, dispatcher, viewSwitch, appSettings, irrelevantFactory, units);
-        const preferences = new Preferences(viewSwitch, units, schedules, appSettings, new ViewStates(), new QuizService());
+        const language = { currentLanguage: 'en', setLanguage: () => { /* noop */ } } as unknown as LanguageService;
+        const preferences = new Preferences(viewSwitch, units, schedules, appSettings, new ViewStates(), new QuizService(), language);
         const normalization = new SettingsNormalizationService(units, appSettings, schedules);
         const urlSerialization = new PlanUrlSerialization(viewSwitch, units, normalization,
             schedules, appSettings, preferences);
@@ -180,7 +186,11 @@ describe('Url Serialization', () => {
 
     describe('Air break options', () => {
         it('Serialize air break options', () => {
-            expect(simpleViewUrl).toContain('o=0,9,3,3,3,18,2,0.85,0.4,3,1.6,30,1.4,10,1,1,0,2,1,0,20,5&');
+            const plan = createSimplePlan();
+            plan.options.gfLow = 0.4;
+            plan.options.gasSwitchDuration = 2;
+            plan.options.problemSolvingDuration = 1;
+            expect(plan.urlSerialization.toUrl()).toContain('o=0,9,3,3,3,18,2,0.85,0.4,3,1.6,30,1.4,10,1,1,0,2,1,0,20,5&');
         });
 
         it('Deserialize missing Air break options', () => {
@@ -193,6 +203,7 @@ describe('Url Serialization', () => {
             expect(complexSut.schedules.selected.optionsService.airBreaks)
                 .toEqual(new AirBreakOptions(true, 20, 5));
         });
+
         it('Deserialize Air break options', () => {
             const missingStressUrl = 't=1-18-0-200-0.209-0&' +
                 'de=0-30-102-1,30-30-618-1&' +
@@ -202,6 +213,240 @@ describe('Url Serialization', () => {
             complexSut.urlSerialization.fromUrl(missingStressUrl);
             expect(complexSut.schedules.selected.optionsService.airBreaks)
                 .toEqual(new AirBreakOptions(true, 17, 3));
+        });
+    });
+
+    describe('Rebreather', () => {
+        const preCcrUrl = 't=1-18-0-200-0.209-0&' +
+            'de=0-30-102-1,30-30-618-1&' +
+            'di=24&' +
+            'o=0,9,6,3,3,18,2,0.85,0.4,3,1.6,30,1.4,10,1,1,0,2,1,1,20,5&' +
+            'ao=1,0';
+
+        const usePscr = (sut: TestSut): void => {
+            sut.options.circuit = CircuitType.pscr;
+            sut.options.injectionRatio = 10;
+            sut.options.metabolicO2 = 1.2;
+        };
+
+        const mccrTanks = 't=1-12-0-200-0.21-0,2-3-0-200-1-0';
+        const useMccr = (sut: TestSut): void => {
+            sut.schedules.selected.tanksService.prepareForClosedCircuit();
+            sut.options.circuit = CircuitType.mccr;
+            sut.options.o2Flow = 1.1;
+            sut.options.loopVolume = 5;
+            sut.options.setpoint = 1.2;
+        };
+
+        it('Serializes mCCR with target ppO2 as last value', () => {
+            useMccr(complexSut);
+            const url = complexSut.urlSerialization.toUrl();
+            expect(url).toContain('&r=3,8,1,1.1,5,1.2,0.7,1.1,1.3,20&');
+        });
+
+        it('Round trips mCCR options', () => {
+            useMccr(complexSut);
+            const url = complexSut.urlSerialization.toUrl();
+            const current = createComplexSut();
+            current.urlSerialization.fromUrl(url);
+            expect(current.options.getOptions().rebreather).toEqual(complexSut.options.getOptions().rebreather);
+        });
+
+        it('Partial mCCR group falls back to defaults', () => {
+            const url = preCcrUrl.replace('t=1-18-0-200-0.209-0', mccrTanks) + '&r=3,8,1,1.2';
+            complexSut.urlSerialization.fromUrl(url);
+            const rebreather = complexSut.schedules.selected.optionsService.getOptions().rebreather;
+            expect(rebreather.circuit).toBe(CircuitType.mccr);
+            expect(rebreather.o2Flow).toBe(1.2);
+            expect(rebreather.loopVolume).toBe(RebreatherDefaults.loopVolume);
+            expect(rebreather.setpoint).toBe(RebreatherDefaults.setpoint);
+        });
+
+        const useEccr = (sut: TestSut): void => {
+            sut.schedules.selected.tanksService.prepareForClosedCircuit();
+            sut.options.circuit = CircuitType.eccr;
+            sut.options.descentSetpoint = 0.6;
+            sut.options.bottomSetpoint = 1.2;
+            sut.options.decoSetpoint = 1.4;
+            sut.options.setpointSwitchDepth = 15;
+        };
+
+        it('Serializes eCCR setpoints and switch depth as last values', () => {
+            useEccr(complexSut);
+            const url = complexSut.urlSerialization.toUrl();
+            expect(url).toContain('&r=4,8,1,0.8,6,1.3,0.6,1.2,1.4,15&');
+        });
+
+        it('Round trips eCCR options', () => {
+            useEccr(complexSut);
+            const url = complexSut.urlSerialization.toUrl();
+            const current = createComplexSut();
+            current.urlSerialization.fromUrl(url);
+            expect(current.options.getOptions().rebreather).toEqual(complexSut.options.getOptions().rebreather);
+        });
+
+        it('Partial eCCR group falls back to defaults', () => {
+            const url = preCcrUrl.replace('t=1-18-0-200-0.209-0', mccrTanks) + '&r=4,8,1';
+            complexSut.urlSerialization.fromUrl(url);
+            const rebreather = complexSut.schedules.selected.optionsService.getOptions().rebreather;
+            expect(rebreather.circuit).toBe(CircuitType.eccr);
+            expect(rebreather.descentSetpoint).toBe(RebreatherDefaults.descentSetpoint);
+            expect(rebreather.bottomSetpoint).toBe(RebreatherDefaults.bottomSetpoint);
+            expect(rebreather.decoSetpoint).toBe(RebreatherDefaults.decoSetpoint);
+            expect(rebreather.setpointSwitchDepth).toBe(RebreatherDefaults.setpointSwitchDepth);
+        });
+
+        it('Stage 3 mCCR url loads unchanged', () => {
+            const url = preCcrUrl.replace('t=1-18-0-200-0.209-0', mccrTanks) + '&r=3,8,1,0.9,5,1.2';
+            complexSut.urlSerialization.fromUrl(url);
+            const rebreather = complexSut.schedules.selected.optionsService.getOptions().rebreather;
+            expect(rebreather.circuit).toBe(CircuitType.mccr);
+            expect(rebreather.o2Flow).toBe(0.9);
+            expect(rebreather.loopVolume).toBe(5);
+            expect(rebreather.setpoint).toBe(1.2);
+            expect(rebreather.descentSetpoint).toBe(RebreatherDefaults.descentSetpoint);
+        });
+
+        it('mCCR doesn\'t require descent setpoint lower than bottom setpoint', () => {
+            const url = preCcrUrl.replace('t=1-18-0-200-0.209-0', mccrTanks) + '&r=3,8,1,0.8,6,1.3,1.2,1.1,1.3,20';
+            complexSut.urlSerialization.fromUrl(url);
+            const rebreather = complexSut.schedules.selected.optionsService.getOptions().rebreather;
+            expect(rebreather.circuit).toBe(CircuitType.mccr);
+            expect(rebreather.descentSetpoint).toBe(1.2);
+        });
+
+        it('Stage 2 pSCR url loads unchanged', () => {
+            complexSut.urlSerialization.fromUrl(preCcrUrl + '&r=2,8,1');
+            const rebreather = complexSut.schedules.selected.optionsService.getOptions().rebreather;
+            expect(rebreather.circuit).toBe(CircuitType.pscr);
+            expect(rebreather.injectionRatio).toBe(8);
+            expect(rebreather.metabolicO2).toBe(1);
+        });
+
+        it('Open circuit url has no rebreather group', () => {
+            expect(complexViewUrl).not.toContain('&r=');
+        });
+
+        it('Serializes pSCR as rebreather group', () => {
+            usePscr(complexSut);
+            const url = complexSut.urlSerialization.toUrl();
+            // all values written for every rebreather, so indexes stay stable
+            expect(url).toContain('&r=2,10,1.2,0.8,6,1.3,0.7,1.1,1.3,20&');
+        });
+
+        it('Round trips pSCR options', () => {
+            usePscr(complexSut);
+            const url = complexSut.urlSerialization.toUrl();
+            const current = createComplexSut();
+            current.urlSerialization.fromUrl(url);
+            expect(current.options.getOptions().rebreather).toEqual(complexSut.options.getOptions().rebreather);
+        });
+
+        it('URL without r falls back to OC dive configuration', () => {
+            complexSut.urlSerialization.fromUrl(preCcrUrl);
+            const loaded = complexSut.schedules.selected.optionsService;
+            expect(loaded.getOptions().rebreather).toEqual(new RebreatherOptions());
+            expect(loaded.isRebreather).toBe(false);
+            const reserialized = complexSut.urlSerialization.toUrl();
+            expect(reserialized).not.toContain('&r=');
+        });
+
+        it('Partial rebreather group falls back to defaults', () => {
+            complexSut.urlSerialization.fromUrl(preCcrUrl + '&r=2');
+            const rebreather = complexSut.schedules.selected.optionsService.getOptions().rebreather;
+            expect(rebreather.circuit).toBe(CircuitType.pscr);
+            expect(rebreather.injectionRatio).toBe(RebreatherDefaults.injectionRatio);
+            expect(rebreather.metabolicO2).toBe(RebreatherDefaults.metabolicO2);
+        });
+
+        it('Redundant rebreather values are ignored', () => {
+            complexSut.urlSerialization.fromUrl(preCcrUrl + '&r=2,10,1.2,0.8,6,1.3,0.7,1.1,1.3,20,5,abc');
+            const rebreather = complexSut.schedules.selected.optionsService.getOptions().rebreather;
+            expect(rebreather.circuit).toBe(CircuitType.pscr);
+            expect(rebreather.injectionRatio).toBe(10);
+            expect(rebreather.metabolicO2).toBe(1.2);
+        });
+
+        describe('Skips loading invalid rebreather group', () => {
+            const assertSkipped = (rebreatherParam: string, tanksOrAppOptions = 'ao=1,0'): void => {
+                const current = createComplexSut();
+                const replaced = tanksOrAppOptions.startsWith('t=') ? 't=1-18-0-200-0.209-0' : 'ao=1,0';
+                const url = preCcrUrl.replace(replaced, tanksOrAppOptions) + rebreatherParam;
+                current.urlSerialization.fromUrl(url);
+                expectSelectedEquals(current, complexSut);
+            };
+
+            it('Unknown circuit', () => {
+                assertSkipped('&r=9,10,1');
+            });
+
+            it('Circuit not supported yet', () => {
+                assertSkipped('&r=10,10,1');
+            });
+
+            it('Injection ratio out of range', () => {
+                assertSkipped('&r=2,50,1');
+            });
+
+            it('Metabolic O2 out of range', () => {
+                assertSkipped('&r=2,10,10');
+            });
+
+            it('Not a number', () => {
+                assertSkipped('&r=2,abc,1');
+            });
+
+            it('Target ppO2 out of range', () => {
+                assertSkipped('&r=3,8,1,0.8,6,1.7', mccrTanks);
+            });
+
+            it('Oxygen flow out of range', () => {
+                assertSkipped('&r=3,8,1,0.1,6,1.3', mccrTanks);
+            });
+
+            it('Loop volume out of range', () => {
+                assertSkipped('&r=3,8,1,0.8,20,1.3', mccrTanks);
+            });
+
+            it('mCCR second tank is not oxygen', () => {
+                assertSkipped('&r=3,8,1,0.8,6,1.3', 't=1-12-0-200-0.21-0,2-3-0-200-0.5-0');
+            });
+
+            it('mCCR with single tank', () => {
+                assertSkipped('&r=3,8,1,0.8,6,1.3', 't=1-18-0-200-0.209-0');
+            });
+
+            it('eCCR setpoint out of range', () => {
+                assertSkipped('&r=4,8,1,0.8,6,1.3,0.7,1.7,1.3,20', mccrTanks);
+            });
+
+            it('eCCR switch depth too shallow', () => {
+                assertSkipped('&r=4,8,1,0.8,6,1.3,0.7,1.1,1.3,2', mccrTanks);
+            });
+
+            it('eCCR switch depth too deep', () => {
+                assertSkipped('&r=4,8,1,0.8,6,1.3,0.7,1.1,1.3,40', mccrTanks);
+            });
+
+            it('eCCR descent setpoint higher than bottom setpoint', () => {
+                assertSkipped('&r=4,8,1,0.8,6,1.3,1.2,1.1,1.3,20', mccrTanks);
+            });
+
+            it('eCCR descent setpoint higher than default bottom setpoint', () => {
+                assertSkipped('&r=4,8,1,0.8,6,1.3,1.2', mccrTanks);
+            });
+
+            it('eCCR second tank is not oxygen', () => {
+                assertSkipped('&r=4,8,1', 't=1-12-0-200-0.21-0,2-3-0-200-0.5-0');
+            });
+
+            it('eCCR with single tank', () => {
+                assertSkipped('&r=4,8,1', 't=1-18-0-200-0.209-0');
+            });
+
+            it('Rebreather in simple view', () => {
+                assertSkipped('&r=2,10,1', 'ao=0,0');
+            });
         });
     });
 
@@ -287,13 +532,13 @@ describe('Url Serialization', () => {
     });
 
     describe('Surface interval', () => {
-        it('Creates 1. dive url without surface interval ', () => {
+        it('Creates 1. dive url without surface interval', () => {
             const sut = createSimplePlan();
             const diveUrl = sut.urlSerialization.toUrlFor(1);
             expect(diveUrl.indexOf('&si=')).toEqual(-1);
         });
 
-        it('Creates 2. dive url with surface interval ', () => {
+        it('Creates 2. dive url with surface interval', () => {
             const sut = createSimplePlan();
             const dive = sut.schedules.add();
             dive.apply30MinutesSurfaceInterval(); // default dive has no surface interval

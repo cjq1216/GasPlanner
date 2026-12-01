@@ -14,8 +14,10 @@ import { ReloadDispatcher } from '../../shared/reloadDispatcher';
 import { CardHeaderComponent } from '../../card-header/card-header.component';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { DepthComponent } from '../depth/depth.component';
-import { DecimalPipe } from '@angular/common';
+
 import { SurfaceIntervalComponent } from '../surface-interval/surface-interval.component';
+import { TranslatePipe } from '@ngx-translate/core';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 
 interface SimpleDepthsForm {
     surfaceInterval: FormControl<string | null>;
@@ -27,7 +29,15 @@ interface SimpleDepthsForm {
     selector: 'app-depths-simple',
     templateUrl: './depths-simple.component.html',
     styleUrls: ['./depths-simple.component.scss'],
-    imports: [ReactiveFormsModule, CardHeaderComponent, MdbFormsModule, DepthComponent, SurfaceIntervalComponent, DecimalPipe]
+    imports: [
+        ReactiveFormsModule,
+        CardHeaderComponent,
+        MdbFormsModule,
+        DepthComponent,
+        SurfaceIntervalComponent,
+        LocaleNumberPipe,
+        TranslatePipe
+    ]
 })
 export class DepthsSimpleComponent extends Streamed implements OnInit {
     @Input() public rootForm!: FormGroup;
@@ -36,7 +46,6 @@ export class DepthsSimpleComponent extends Streamed implements OnInit {
 
     constructor(
         private fb: NonNullableFormBuilder,
-        private inputs: InputControls,
         private validators: ValidatorGroups,
         public units: UnitConversion,
         private schedules: DiveSchedules,
@@ -55,7 +64,7 @@ export class DepthsSimpleComponent extends Streamed implements OnInit {
 
     public get durationInvalid(): boolean {
         const duration = this.simpleForm.controls.planDuration;
-        return this.inputs.controlInValid(duration);
+        return InputControls.isControlInvalid(duration);
     }
 
     public get depths(): DepthsService {
@@ -73,6 +82,7 @@ export class DepthsSimpleComponent extends Streamed implements OnInit {
     private get surfaceInterval(): string | null {
         return this.schedules.selected.surfaceIntervalText;
     }
+
 
     public ngOnInit(): void {
         this.simpleForm = this.fb.group({

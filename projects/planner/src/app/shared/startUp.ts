@@ -20,7 +20,7 @@ export class DashboardStartUp {
         private viewStore: SubViewStorage,
         private views: ViewStates,
         private help: HelpService
-) {
+    ) {
         this._showDisclaimer = this.preferences.disclaimerEnabled();
         this._showInstallButton = this.preferences.installEnabled();
     }
@@ -110,6 +110,7 @@ export class DashboardStartUp {
         setTimeout(() => {
             if (this.preferences.quizWelcomeEnabled()) {
                 this.preferences.disableQuizWelcome();
+                // attaching the overlay view notifies Angular, even when opened by timer
                 this.help.openLearnWelcome();
             }
         }, threeMinutes);

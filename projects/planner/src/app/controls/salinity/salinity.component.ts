@@ -4,16 +4,18 @@ import { Salinity } from 'scuba-physics';
 import { ReactiveFormsModule } from '@angular/forms';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { MdbDropdownModule } from 'mdb-angular-ui-kit/dropdown';
+import { TranslatePipe } from '@ngx-translate/core';
 
 @Component({
     selector: 'app-salinity',
     templateUrl: './salinity.component.html',
     styleUrls: ['./salinity.component.scss'],
     imports: [
-    ReactiveFormsModule,
-    MdbFormsModule,
-    MdbDropdownModule
-],
+        ReactiveFormsModule,
+        MdbFormsModule,
+        MdbDropdownModule,
+        TranslatePipe
+    ],
 })
 export class SalinityComponent {
     @Input()
@@ -22,18 +24,18 @@ export class SalinityComponent {
     @Output()
     public inputChange = new EventEmitter<Salinity>();
 
-    public readonly freshName = 'Fresh';
-    public readonly brackishName = 'Brackish (EN13319)';
-    public readonly saltName = 'Salt';
+    public readonly freshName = 'salinity.fresh';
+    public readonly brackishName = 'salinity.brackish';
+    public readonly saltName = 'salinity.salt';
 
     public get salinityOption(): string {
         switch (this.salinity) {
-        case Salinity.salt:
-            return this.saltName;
-        case Salinity.brackish:
-            return this.brackishName;
-        default:
-            return this.freshName;
+            case Salinity.salt:
+                return this.saltName;
+            case Salinity.brackish:
+                return this.brackishName;
+            default:
+                return this.freshName;
         }
     }
 

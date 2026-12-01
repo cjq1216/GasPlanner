@@ -1,13 +1,16 @@
 import { UnitConversion } from './UnitConversion';
 import { OptionsService } from './options.service';
 import { TanksService } from './tanks.service';
-import { Injectable } from '@angular/core';
+import { Injectable, signal, WritableSignal } from '@angular/core';
 import { DiveResults } from './diveresults';
 import { DepthsService } from './depths.service';
 import { ReloadDispatcher } from './reloadDispatcher';
 import {
-    GasToxicity, LoadedTissues, Precision, ProfileTissues, Time
+    CircuitType, GasToxicity, LoadedTissues, Precision,
+    ProfileTissues, RebreatherTanks, Time
 } from 'scuba-physics';
+import { TankBound } from './models';
+import { CircuitNames } from './circuit-names.service';
 import _ from 'lodash';
 import { DateFormats } from './formaters';
 
@@ -16,14 +19,16 @@ import { DateFormats } from './formaters';
  * 包括气瓶配置、深度规划、减压选项以及计算得出的潜水结果。
  */
 export class DiveSchedule {
-    private _id = 0;
+    // changes without selecting other dive, when a previous dive is removed
+    private readonly _id = signal(0);
     private _surfaceInterval = Number.POSITIVE_INFINITY;
     private readonly _diveResult = new DiveResults();
     private readonly _optionsService: OptionsService;
     private readonly _tanks: TanksService;
     private readonly _depths: DepthsService;
 
-    constructor(private _index: number, private units: UnitConversion, private dispatcher: ReloadDispatcher) {
+    constructor(private _index: number, private units: UnitConversion, private dispatcher: ReloadDispatcher,
+        private circuitNames: CircuitNames) {
         this.assignIndex(_index);
         this._tanks = new TanksService(units, dispatcher);
         this._optionsService = new OptionsService(this.units, this.dispatcher);
@@ -43,12 +48,16 @@ export class DiveSchedule {
      * 与 index 不同，id 是对外展示的主要标识。
      */
     public get id(): number {
-        return this._id;
+        return this._id();
     }
 
     /**
      * 判断是否是系列中的第一次潜水。
      * 用于与 isRepetitive 属性区分。
+     */
+    /**
+     * In meaning first in collection of dives.
+     * Distinguish from primary property.
      */
     public get isFirst(): boolean {
         return this.id === 1;
@@ -78,6 +87,10 @@ export class DiveSchedule {
      * 判断是否是重复潜水（不是当天的第一次潜水）。
      * 通过水面间隔是否为无穷大来区分。
      * 与 isFirst 属性的区别在于：isFirst 基于 id，isRepetitive 基于水面间隔。
+     */
+    /**
+     * It is not the first dive of the day, e.g. it is repetitive dive.
+     * Distinguish from isFirst property.
      */
     public get isRepetitive(): boolean {
         return this.surfaceInterval !== Number.POSITIVE_INFINITY;
@@ -113,16 +126,56 @@ export class DiveSchedule {
         return this._optionsService;
     }
 
+    /** Templates reading it (e.g. title) are refreshed, because options track their own changes */
+    public get circuit(): CircuitType {
+        return this.optionsService.circuit;
+    }
+
+    /** Localized short name of the breathing circuit, e.g. "mCCR" */
+    public get circuitName(): string {
+        return this.circuitNames.name(this.circuit);
+    }
+
+    /**
+     * Tanks breathed from the rebreather loop: diluent and oxygen for closed circuit,
+     * supply tanks assigned to depth levels for pSCR. Empty for open circuit.
+     */
+    public get rebreatherTanks(): TankBound[] {
+        const tanks = this.tanksService.tanks;
+
+        switch (this.circuit) {
+            case CircuitType.mccr:
+            case CircuitType.eccr:
+                return tanks.slice(0, RebreatherTanks.oxygenIndex + 1);
+            case CircuitType.pscr: {
+                const supply = this.depths.levels.map(l => l.tank.tank);
+                return tanks.filter(t => supply.includes(t.tank));
+            }
+            default:
+                return [];
+        }
+    }
+
+    /** Rebreather tanks not used by the loop, used only during the bailout ascent. Empty for open circuit. */
+    public get bailoutTanks(): TankBound[] {
+        if (this.circuit === CircuitType.oc) {
+            return [];
+        }
+
+        const loop = this.rebreatherTanks;
+        return this.tanksService.tanks.filter(t => !loop.includes(t));
+    }
+
     /**
      * 生成该潜水计划的显示标题。
-     * 格式为："序号. 深度 单位, 时长 分钟"
-     * 例如："1. 30 m, 45 min"
+     * 包含本地化序号、呼吸回路、深度和时长。每次读取时翻译，以反映语言或回路切换。
      */
     public get title(): string {
-        const depth = Precision.round(this.depths.plannedDepth);
+        const depth = Precision.round(this.depths.plannedDepth, 1);
         const depthUnits = this.units.length;
-        const duration = this.depths.planDuration;
-        return `${this.id}. ${depth} ${depthUnits}, ${duration} min`;
+        const duration = Precision.round(this.depths.planDuration, 1);
+        const number = this.circuitNames.diveNumber(this.id);
+        return `${number} ${this.circuitName} ${depth} ${depthUnits}, ${duration} min`;
     }
 
     /**
@@ -130,6 +183,10 @@ export class DiveSchedule {
      * 第一次潜水无法设置水面间隔，会被忽略。
      * 负值输入会被忽略。
      * @param newValue 水面休息时间（秒）
+     */
+    /**
+     * Gets or sets number of seconds diver rested at surface from previous dive.
+     * For first dive it is always POSITIVE_INFINITY.
      */
     public set surfaceInterval(newValue: number) {
         if(this.isFirst || newValue < 0) {
@@ -147,7 +204,7 @@ export class DiveSchedule {
      */
     public assignIndex(index: number): void {
         this._index = index;
-        this._id = index + 1;
+        this._id.set(index + 1);
     }
 
     /**
@@ -157,7 +214,7 @@ export class DiveSchedule {
      * @param pO2 最大允许氧分压（通常为 1.4 或 1.6 ATA）
      */
     public applyNitrox(fO2: number, pO2: number): void {
-        this.tanksService.firstTank.tank.o2 = fO2;
+        this.tanksService.firstTank.o2 = fO2;
         this.optionsService.diverOptions.maxPpO2 = pO2;
     }
 
@@ -210,12 +267,14 @@ export class DiveSchedule {
  */
 @Injectable()
 export class DiveSchedules {
-    private _dives: DiveSchedule[] = [];
-    private _selected: DiveSchedule;
+    // dives are added, removed and selected by other components than the ones showing them
+    private readonly _dives: WritableSignal<DiveSchedule[]>;
+    private readonly _selected: WritableSignal<DiveSchedule>;
 
-    constructor(private units: UnitConversion, private dispatcher: ReloadDispatcher) {
-        this.add();
-        this._selected = this._dives[0];
+    constructor(private units: UnitConversion, private dispatcher: ReloadDispatcher, private circuitNames: CircuitNames) {
+        const first = new DiveSchedule(0, this.units, this.dispatcher, this.circuitNames);
+        this._dives = signal([first]);
+        this._selected = signal(first);
     }
 
     /**
@@ -223,21 +282,21 @@ export class DiveSchedules {
      * 返回新数组以防止外部直接修改内部集合。
      */
     public get dives(): DiveSchedule[] {
-        return this._dives.slice();
+        return this._dives().slice();
     }
 
     /**
      * 获取当前选中的潜水计划。
      */
     public get selected(): DiveSchedule {
-        return this._selected;
+        return this._selected();
     }
 
     /**
      * 获取潜水计划的数量。
      */
     public get length(): number {
-        return this._dives.length;
+        return this._dives().length;
     }
 
     /**
@@ -289,8 +348,8 @@ export class DiveSchedules {
      * @param newValue 要选中的潜水计划
      */
     public set selected(newValue: DiveSchedule) {
-        if (this._dives.includes(newValue)) {
-            this._selected = newValue;
+        if (this._dives().includes(newValue)) {
+            this._selected.set(newValue);
             this.dispatcher.sendSelectedChanged(newValue.id);
         }
     }
@@ -301,9 +360,10 @@ export class DiveSchedules {
      * 注意：这里使用 index（从0开始），但内部转换时考虑使用 id。
      * @param newIndex 新的选中索引（从0开始）
      */
+    // consider unify usage by id or by diveId
     public setSelectedIndex(newIndex: number): void {
-        if(newIndex >= 0 && newIndex < this._dives.length) {
-            this.selected = this._dives[newIndex];
+        if(newIndex >= 0 && newIndex < this.length) {
+            this.selected = this._dives()[newIndex];
         }
     }
 
@@ -314,8 +374,8 @@ export class DiveSchedules {
      */
     public add(): DiveSchedule {
         const newDive = this.createDiveSchedule();
-        this._dives.push(newDive);
-        this._selected = newDive;
+        this._dives.set([...this._dives(), newDive]);
+        this._selected.set(newDive);
         return newDive;
     }
 
@@ -327,7 +387,7 @@ export class DiveSchedules {
      */
     public remove(dive: DiveSchedule): void {
         if (!this.empty) {
-            this._dives = this._dives.filter(g => g !== dive);
+            this._dives.set(this._dives().filter(g => g !== dive));
             this.renumber();
             this.selectPreviousDive(dive);
             this.dispatcher.sendDepthChanged();
@@ -340,15 +400,18 @@ export class DiveSchedules {
      */
     public clear(): void {
         // there should always be at least one dive
-        this._dives.splice(1, this._dives.length);
+        this._dives.set(this._dives().slice(0, 1));
     }
 
     /**
      * 将所有潜水计划设置为简单模式。
      * 由于视图切换是全局的，需要同时切换所有潜水。
      */
+    /**
+     * Since the View switch is global, we need to switch all dives.
+     */
     public setSimple(): void {
-        this._dives.forEach((dive) => {
+        this._dives().forEach((dive) => {
             dive.setSimple();
         });
 
@@ -363,7 +426,7 @@ export class DiveSchedules {
      */
     public validId(diveId: number): boolean {
         // the dives are always ordered by Id
-        const maxDiveId = this._dives[this._dives.length - 1].id;
+        const maxDiveId = this._dives()[this.length - 1].id;
         return maxDiveId >= diveId && diveId > 0;
     }
 
@@ -378,6 +441,18 @@ export class DiveSchedules {
             .first();
     }
 
+    /** Results of the previous dive, only if the dive is repetitive, otherwise undefined. */
+    public previousDiveResult(diveId: number): DiveResults | undefined {
+        const previousDive = this.byId(diveId - 1);
+        const dive = this.byId(diveId);
+
+        if(previousDive && dive && dive.isRepetitive) {
+            return previousDive.diveResult;
+        }
+
+        return undefined;
+    }
+
     /**
      * 获取指定潜水的前一次潜水的组织过饱和状态。
      * 用于计算重复潜水的减压需求。
@@ -388,16 +463,18 @@ export class DiveSchedules {
      * @returns 前一次潜水的组织过饱和数据
      */
     public previousDiveTissues(diveId: number): LoadedTissues {
-        const previousDive = this.byId(diveId - 1);
-        const dive = this.byId(diveId);
+        const previousResult = this.previousDiveResult(diveId);
 
-        if(previousDive && dive && dive.isRepetitive) {
-            return previousDive.diveResult.finalTissues;
+        if(previousResult) {
+            return previousResult.finalTissues;
         }
 
+        const dive = this.byId(diveId);
+
         if(dive) {
-            const currentDiveAltitude = dive.optionsService.altitude || 0;
-            ProfileTissues.createAtSurface(currentDiveAltitude);
+            // not the UI units, the tissues need altitude in meters
+            const altitude = dive.optionsService.getOptions().altitude;
+            return ProfileTissues.createAtSurface(altitude);
         }
 
         // Should never happen, but let us recover at sea level.
@@ -409,6 +486,7 @@ export class DiveSchedules {
      * 通知各潜水计划的 diveResult 开始计时和计算。
      * @param diveId 起始潜水ID
      */
+    /** Marks all following repetitive dives as started */
     public markStart(diveId: number): void {
         this.processOnFollowingRepetitiveDives(diveId, (dive) => dive.diveResult.start());
     }
@@ -429,8 +507,8 @@ export class DiveSchedules {
 
         action(dive);
 
-        for (let index = dive.index + 1; index < this._dives.length; index++) {
-            const currentDive = this._dives[index];
+        for (let index = dive.index + 1; index < this.length; index++) {
+            const currentDive = this._dives()[index];
             if(!currentDive.isRepetitive) {
                 return;
             }
@@ -445,7 +523,7 @@ export class DiveSchedules {
      * @returns 新创建的 DiveSchedule 实例
      */
     private createDiveSchedule(): DiveSchedule {
-        return new DiveSchedule(this.length, this.units, this.dispatcher);
+        return new DiveSchedule(this.length, this.units, this.dispatcher, this.circuitNames);
     }
 
     /**
@@ -453,7 +531,7 @@ export class DiveSchedules {
      * 在删除潜水后调用，确保索引连续。
      */
     private renumber(): void {
-        this._dives.forEach((dive, index) => {
+        this._dives().forEach((dive, index) => {
             dive.assignIndex(index);
         });
     }
@@ -467,6 +545,6 @@ export class DiveSchedules {
         // to be independent on the collection, dive already removed
         const currentIndex = dive.id - 1;
         const newIndex = currentIndex > 0 ? currentIndex - 1 : 0;
-        this._selected = this._dives[newIndex];
+        this._selected.set(this._dives()[newIndex]);
     }
 }

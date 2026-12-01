@@ -1,19 +1,21 @@
-import {Component, OnInit} from '@angular/core';
-import { Location, DecimalPipe } from '@angular/common';
+import { Component, OnInit } from '@angular/core';
+import { Location } from '@angular/common';
+import { LocaleNumberPipe } from '../../pipes/locale-number.pipe';
 import { faCalculator } from '@fortawesome/free-solid-svg-icons';
 import { FormControl, FormGroup, NonNullableFormBuilder, ReactiveFormsModule } from '@angular/forms';
 import { TankTemplate, Precision } from 'scuba-physics';
 import { RangeConstants, UnitConversion } from '../../shared/UnitConversion';
 import { ITankSize } from '../../shared/models';
-import {ValidatorGroups} from '../../shared/ValidatorGroups';
-import {InputControls} from '../../shared/inputcontrols';
-import {RedundanciesService} from '../../shared/redundancies.service';
-import {RedundanciesViewState, TankFillState} from '../../shared/views.model';
-import {KnownViews} from '../../shared/viewStates';
-import {SubViewStorage} from '../../shared/subViewStorage';
+import { ValidatorGroups } from '../../shared/ValidatorGroups';
+import { InputControls } from '../../shared/inputcontrols';
+import { RedundanciesService } from '../../shared/redundancies.service';
+import { RedundanciesViewState, TankFillState } from '../../shared/views.model';
+import { KnownViews } from '../../shared/viewStates';
+import { SubViewStorage } from '../../shared/subViewStorage';
 import { CardHeaderComponent } from '../../card-header/card-header.component';
 import { MdbFormsModule } from 'mdb-angular-ui-kit/forms';
 import { TankSizeComponent } from '../../controls/tank.size/tank.size.component';
+import { TranslatePipe } from '@ngx-translate/core';
 
 interface RedundanciesForm {
     firstTankSize: FormControl<number>;
@@ -27,19 +29,20 @@ interface RedundanciesForm {
     selector: 'app-redundancies',
     templateUrl: './redundancies.component.html',
     styleUrls: ['./redundancies.component.scss'],
-    imports: [ReactiveFormsModule, CardHeaderComponent, MdbFormsModule, TankSizeComponent, DecimalPipe]
+    imports: [ReactiveFormsModule, CardHeaderComponent, MdbFormsModule, TankSizeComponent, LocaleNumberPipe, TranslatePipe]
 })
 export class RedundanciesComponent implements OnInit {
     public calcIcon = faCalculator;
     public redForm!: FormGroup<RedundanciesForm>;
     public calc: RedundanciesService;
 
-    constructor(public location: Location,
+    constructor(
+        public location: Location,
         public units: UnitConversion,
         private viewStates: SubViewStorage,
         private fb: NonNullableFormBuilder,
         private validators: ValidatorGroups,
-        private inputs: InputControls) {
+    ) {
         this.calc = new RedundanciesService(this.units);
     }
 
@@ -57,32 +60,32 @@ export class RedundanciesComponent implements OnInit {
 
     public get firstTankSizeInvalid(): boolean {
         const firstTankSize = this.redForm.controls.firstTankSize;
-        return this.inputs.controlInValid(firstTankSize);
+        return InputControls.isControlInvalid(firstTankSize);
     }
 
     public get firstTankWorkPressureInvalid(): boolean {
         const firstTankWorkPressure = this.redForm.controls.firstTankWorkPressure;
-        return this.inputs.controlInValid(firstTankWorkPressure);
+        return InputControls.isControlInvalid(firstTankWorkPressure);
     }
 
     public get firstTankPressureInvalid(): boolean {
         const firstTankPressure = this.redForm.controls.firstTankPressure;
-        return this.inputs.controlInValid(firstTankPressure);
+        return InputControls.isControlInvalid(firstTankPressure);
     }
 
     public get secondTankSizeInvalid(): boolean {
         const secondTankSize = this.redForm.controls.secondTankSize;
-        return this.inputs.controlInValid(secondTankSize);
+        return InputControls.isControlInvalid(secondTankSize);
     }
 
     public get secondTankWorkPressureInvalid(): boolean {
         const secondTankWorkPressure = this.redForm.controls.secondTankWorkPressure;
-        return this.inputs.controlInValid(secondTankWorkPressure);
+        return InputControls.isControlInvalid(secondTankWorkPressure);
     }
 
     public get secondTankPressureInvalid(): boolean {
         const secondTankPressure = this.redForm.controls.secondTankPressure;
-        return this.inputs.controlInValid(secondTankPressure);
+        return InputControls.isControlInvalid(secondTankPressure);
     }
 
     public ngOnInit(): void {
@@ -138,7 +141,7 @@ export class RedundanciesComponent implements OnInit {
     }
 
     private loadState(): void {
-        let state: RedundanciesViewState = this.viewStates.loadView(KnownViews.redundancies);
+        let state = this.viewStates.loadView<RedundanciesViewState>(KnownViews.redundancies);
 
         if (!state) {
             state = this.createDefaultState();
